@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { formatEur, formatPercent } from "./format";
+import { formatEur, formatPercent, formatRate } from "./format";
 
 describe("format", () => {
   it("always groups thousands so table columns stay consistent", () => {
     expect(formatEur(1628.89).replace(/\s/g, " ")).toBe("1.628,89 €");
     expect(formatEur(10685.69).replace(/\s/g, " ")).toBe("10.685,69 €");
+  });
+
+  it("formats tax rates without trailing zeros", () => {
+    expect(formatRate(0.19).replace(/\s/g, " ")).toBe("19 %");
+    expect(formatRate(0.185).replace(/\s/g, " ")).toBe("18,5 %");
   });
 
   it("formats percentages with two decimals", () => {

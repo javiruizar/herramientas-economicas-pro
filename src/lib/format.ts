@@ -42,6 +42,17 @@ export function formatEurCompact(value: number): string {
   return compactEur.format(value);
 }
 
+const rateFormatter = new Intl.NumberFormat("es-ES", {
+  style: "percent",
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
+});
+
+/** Tax rates as the law writes them: 0.19 -> "19 %", 0.185 -> "18,5 %". */
+export function formatRate(fraction: number): string {
+  return rateFormatter.format(fraction);
+}
+
 /** `fraction` is 0.1234 for 12,34 %. */
 export function formatPercent(fraction: number): string {
   return percentFormatter.format(fraction);

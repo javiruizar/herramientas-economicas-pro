@@ -1,4 +1,4 @@
-import { applyScale, round2, truncate2 } from "@/lib/money";
+import { round2, scaleBreakdown, truncate2, type ScaleBreakdown } from "@/lib/money";
 import { netEarnedIncome, type NetEarnedIncome } from "./earned-income";
 import type { FiscalYearParams } from "./params/types";
 import {
@@ -17,6 +17,14 @@ export interface WithholdingResult {
   readonly minimum: PersonalFamilyMinimumBreakdown;
   /** True when the income is below the art. 81 RIRPF limit and no withholding applies. */
   readonly exempt: boolean;
+  /** Withholding scale applied to the base (cuota 1 in the AEAT algorithm). `null` if exempt. */
+  readonly quotaOnBase: ScaleBreakdown | null;
+  /** Withholding scale applied to the personal and family minimum (cuota 2). `null` if exempt. */
+  readonly quotaOnMinimum: ScaleBreakdown | null;
+  /** Quota before the art. 85.3 RIRPF limit; equals `quota` unless `limitApplied`. */
+  readonly quotaBeforeLimit: number;
+  /** True when the 43 % limit reduced the quota. */
+  readonly limitApplied: boolean;
   readonly quota: number;
   /** Withholding rate as a fraction, truncated to two decimals of a percent (17,85 % -> 0.1785). */
   readonly rate: number;
@@ -63,18 +71,32 @@ export function withholding(
   const exempt = limit !== null && gross <= limit;
 
   if (exempt) {
-    return { earned, otherReductions, base, minimum, exempt, quota: 0, rate: 0, amount: 0 };
+    return {
+      earned,
+      otherReductions,
+      base,
+      minimum,
+      exempt,
+      quotaOnBase: null,
+      quotaOnMinimum: null,
+      quotaBeforeLimit: 0,
+      limitApplied: false,
+      quota: 0,
+      rate: 0,
+      amount: 0,
+    };
   }
 
-  let quota = Math.max(
-    0,
-    applyScale(base, p.withholding.scale) - applyScale(minimum.total, p.withholding.scale),
-  );
+  const quotaOnBase = scaleBreakdown(base, p.withholding.scale);
+  const quotaOnMinimum = scaleBreakdown(minimum.total, p.withholding.scale);
+  const quotaBeforeLimit = Math.max(0, quotaOnBase.total - quotaOnMinimum.total);
 
   // Art. 85.3 RIRPF: cap at 43 % of the income above the exemption limit.
+  let quota = quotaBeforeLimit;
   if (limit !== null && gross <= p.withholding.maxRateOverExemptionIncomeLimit) {
     quota = Math.min(quota, Math.max(0, (gross - limit) * p.withholding.maxRateOverExemption));
   }
+  const limitApplied = quota < quotaBeforeLimit;
 
   let ratePct = truncate2((quota / gross) * 100);
   if (input.contractType === "shortTemporary") {
@@ -88,6 +110,10 @@ export function withholding(
     base,
     minimum,
     exempt,
+    quotaOnBase,
+    quotaOnMinimum,
+    quotaBeforeLimit,
+    limitApplied,
     quota,
     rate,
     amount: round2((gross * ratePct) / 100),

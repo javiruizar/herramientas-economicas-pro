@@ -1,6 +1,13 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { applyScale, marginalRate, round2, truncate2, type ScaleRow } from "./money";
+import {
+  applyScale,
+  marginalRate,
+  round2,
+  scaleBreakdown,
+  truncate2,
+  type ScaleRow,
+} from "./money";
 
 describe("round2", () => {
   it.each([
@@ -52,6 +59,32 @@ describe("applyScale", () => {
           );
         },
       ),
+    );
+  });
+
+  it("breaks the base down by bracket", () => {
+    const b = scaleBreakdown(25_000, scale);
+    expect(b.brackets).toEqual([
+      { from: 0, to: 10_000, amount: 10_000, rate: 0.1, tax: 1_000 },
+      { from: 10_000, to: 20_000, amount: 10_000, rate: 0.2, tax: 2_000 },
+      { from: 20_000, to: null, amount: 5_000, rate: 0.3, tax: 1_500 },
+    ]);
+    expect(b.total).toBeCloseTo(4_500);
+  });
+
+  it("stops at the bracket the base falls into", () => {
+    expect(scaleBreakdown(10_000, scale).brackets).toHaveLength(1);
+    expect(scaleBreakdown(0, scale).brackets).toEqual([]);
+  });
+
+  it("breakdown taxes add up to applyScale (property)", () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 1e7, noNaN: true }), (base) => {
+        const b = scaleBreakdown(base, scale);
+        const sum = b.brackets.reduce((acc, x) => acc + x.tax, 0);
+        expect(Math.abs(sum - b.total)).toBeLessThan(1e-6);
+        expect(b.brackets.reduce((acc, x) => acc + x.amount, 0)).toBeCloseTo(base, 6);
+      }),
     );
   });
 

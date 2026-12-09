@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Card, Notice, SectionTitle, Stat } from "@/components/ui";
-import { formatEur, formatPercent } from "@/lib/format";
+import type { ScaleBreakdown } from "@/lib/money";
+import { formatEur, formatPercent, formatRate } from "@/lib/format";
 import type { NetSalaryResult } from "../domain/net-salary";
 import type { PersonalFamilyMinimumBreakdown } from "../domain/personal-family-minimum";
 import type { NetSalaryForm } from "../domain/schema";
@@ -61,6 +62,71 @@ function MinimumRows({ m }: { readonly m: PersonalFamilyMinimumBreakdown }) {
       {m.ascendants > 0 && <Row sub label="Por ascendientes" value={m.ascendants} />}
       {m.disability > 0 && <Row sub label="Por discapacidad" value={m.disability} />}
     </>
+  );
+}
+
+function bracketLabel(from: number, to: number | null): string {
+  if (from === 0 && to !== null) return `Hasta ${formatEur(to)}`;
+  if (to === null) return `Más de ${formatEur(from)}`;
+  return `De ${formatEur(from)} a ${formatEur(to)}`;
+}
+
+/** Shows which part of an amount falls in each bracket of the scale, its rate and its tax. */
+function ScaleTable({
+  id,
+  title,
+  breakdown,
+}: {
+  readonly id: string;
+  readonly title: string;
+  readonly breakdown: ScaleBreakdown;
+}) {
+  return (
+    <div className="overflow-x-auto" role="region" aria-labelledby={id} tabIndex={0}>
+      <table className="w-full min-w-[30rem] text-sm tabular-nums">
+        <caption id={id} className="mb-2 text-left font-semibold text-slate-900">
+          {title}
+        </caption>
+        <thead className="bg-slate-100 text-slate-700">
+          <tr>
+            <th scope="col" className="px-2 py-1.5 text-left font-semibold">
+              Tramo
+            </th>
+            <th scope="col" className="px-2 py-1.5 text-right font-semibold">
+              Base en el tramo
+            </th>
+            <th scope="col" className="px-2 py-1.5 text-right font-semibold">
+              Tipo
+            </th>
+            <th scope="col" className="px-2 py-1.5 text-right font-semibold">
+              Cuota
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {breakdown.brackets.map((b) => (
+            <tr key={b.from} className="border-t border-slate-100">
+              <th scope="row" className="px-2 py-1.5 text-left font-normal text-slate-700">
+                {bracketLabel(b.from, b.to)}
+              </th>
+              <td className="px-2 py-1.5 text-right">{formatEur(b.amount)}</td>
+              <td className="px-2 py-1.5 text-right">{formatRate(b.rate)}</td>
+              <td className="px-2 py-1.5 text-right">{formatEur(b.tax)}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr className="border-t border-slate-300 bg-slate-50 font-semibold text-slate-900">
+            <th scope="row" className="px-2 py-1.5 text-left">
+              Total
+            </th>
+            <td className="px-2 py-1.5 text-right">{formatEur(breakdown.base)}</td>
+            <td />
+            <td className="px-2 py-1.5 text-right">{formatEur(breakdown.total)}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
   );
 }
 
@@ -215,6 +281,52 @@ export function NetSalaryDetails({
           <MinimumRows m={wh.minimum} />
           <Row strong label="Cuota de retención anual" value={wh.quota} />
         </BreakdownTable>
+
+        {wh.quotaOnBase && wh.quotaOnMinimum && (
+          <section aria-labelledby="ns-quota-breakdown" className="mt-6 flex flex-col gap-5">
+            <div>
+              <h3 id="ns-quota-breakdown" className="font-semibold text-slate-900">
+                Desglose de la cuota de retención anual
+              </h3>
+              <p className="mt-1 text-sm text-slate-600">
+                La escala de retención se aplica a la base y, por separado, al mínimo personal y
+                familiar. La cuota es la diferencia: así el mínimo queda libre de impuesto al tipo
+                del primer tramo.
+              </p>
+            </div>
+            <ScaleTable
+              id="ns-scale-base"
+              title="1. Escala aplicada a la base para calcular el tipo de retención"
+              breakdown={wh.quotaOnBase}
+            />
+            <ScaleTable
+              id="ns-scale-minimum"
+              title="2. Escala aplicada al mínimo personal y familiar"
+              breakdown={wh.quotaOnMinimum}
+            />
+            <BreakdownTable caption="Cálculo de la cuota de retención anual">
+              <Row label="Cuota sobre la base (1)" value={wh.quotaOnBase.total} />
+              <Row sign="−" label="Cuota sobre el mínimo (2)" value={wh.quotaOnMinimum.total} />
+              {wh.limitApplied && (
+                <>
+                  <Row sign="=" label="Cuota antes del límite" value={wh.quotaBeforeLimit} />
+                  <Row
+                    label="Límite: 43 % de lo que el salario supera el límite excluyente de retención"
+                    value={wh.quota}
+                  />
+                </>
+              )}
+              <Row sign="=" strong label="Cuota de retención anual" value={wh.quota} />
+            </BreakdownTable>
+            {wh.limitApplied && (
+              <p className="text-sm text-slate-700">
+                Como tu salario no supera 35.200 €, la cuota no puede pasar del 43 % de la parte del
+                salario que excede el límite a partir del cual hay obligación de retener (art. 85.3
+                del Reglamento del IRPF). Por eso se reduce.
+              </p>
+            )}
+          </section>
+        )}
         <p className="mt-3 text-sm text-slate-700">
           {wh.exempt
             ? "Tu salario no supera el límite a partir del cual hay obligación de retener (art. 81 del Reglamento del IRPF), así que la retención es 0."

@@ -82,6 +82,19 @@ test.describe("net salary", () => {
     await expect(page.getByText("a devolver 327,98 €")).toBeVisible();
   });
 
+  test("breaks the withholding quota down by bracket", async ({ page }) => {
+    await page.goto("/sueldo-neto");
+    await page.getByLabel("Salario bruto anual").fill("30000");
+    const base = page.getByRole("table", { name: /escala aplicada a la base/i });
+    await expect(base.getByRole("row", { name: /De 20\.200,00 € a 35\.200,00 €/ })).toContainText(
+      ["5.850,00 €", "30 %", "1.755,00 €"].join(""),
+    );
+    const minimum = page.getByRole("table", { name: /escala aplicada al mínimo/i });
+    await expect(minimum.getByRole("row", { name: /Hasta 12\.450,00 €/ })).toContainText(
+      "1.054,50 €",
+    );
+  });
+
   test("adds and removes children", async ({ page }) => {
     await page.goto("/sueldo-neto");
     await page.getByRole("button", { name: /añadir hijo/i }).click();

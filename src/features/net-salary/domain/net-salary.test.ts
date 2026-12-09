@@ -64,6 +64,21 @@ describe("withholding (AEAT 2026 algorithm)", () => {
     expect(withholding.amount).toBe(4_926);
   });
 
+  it("explains the quota bracket by bracket", () => {
+    const { withholding } = calculateNetSalary(single30k);
+    expect(withholding.quotaOnBase?.brackets.map((b) => [b.amount, b.rate, b.tax])).toEqual([
+      [12_450, 0.19, 2_365.5],
+      [7_750, 0.24, 1_860],
+      [5_850, 0.3, 1_755],
+    ]);
+    expect(withholding.quotaOnBase?.total).toBeCloseTo(5_980.5, 8);
+    expect(withholding.quotaOnMinimum?.brackets.map((b) => [b.amount, b.rate])).toEqual([
+      [5_550, 0.19],
+    ]);
+    expect(withholding.quotaOnMinimum?.total).toBeCloseTo(1_054.5, 8);
+    expect(withholding.limitApplied).toBe(false);
+  });
+
   it("is exempt below the art. 81 RIRPF limit", () => {
     const { withholding } = calculateNetSalary({ ...single30k, grossAnnual: 15_000 });
     expect(withholding.exempt).toBe(true);
@@ -76,6 +91,8 @@ describe("withholding (AEAT 2026 algorithm)", () => {
     // tipo = 53,32 / 16.000 = 0,33325 % -> 0,33 %
     const { withholding } = calculateNetSalary({ ...single30k, grossAnnual: 16_000 });
     expect(withholding.earned.reduction).toBe(7_113);
+    expect(withholding.quotaBeforeLimit).toBeCloseTo(56.43, 8);
+    expect(withholding.limitApplied).toBe(true);
     expect(withholding.quota).toBeCloseTo(53.32, 8);
     expect(withholding.rate).toBeCloseTo(0.0033, 10);
     expect(withholding.amount).toBe(52.8);

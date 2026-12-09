@@ -52,6 +52,37 @@ export function applyScale(base: number, scale: readonly ScaleRow[]): number {
   return row ? row.quota + (base - row.from) * row.rate : 0;
 }
 
+export interface BracketShare {
+  readonly from: number;
+  /** Upper limit of the bracket; `null` for the last, open-ended one. */
+  readonly to: number | null;
+  /** Part of the base that falls inside this bracket. */
+  readonly amount: number;
+  readonly rate: number;
+  readonly tax: number;
+}
+
+export interface ScaleBreakdown {
+  readonly base: number;
+  readonly brackets: readonly BracketShare[];
+  /** Same value as `applyScale(base, scale)`. */
+  readonly total: number;
+}
+
+/** Explains `applyScale`: which part of the base falls in each bracket and what it pays. */
+export function scaleBreakdown(base: number, scale: readonly ScaleRow[]): ScaleBreakdown {
+  const brackets: BracketShare[] = [];
+  if (base > 0) {
+    scale.forEach((row, i) => {
+      if (base <= row.from) return;
+      const to = scale[i + 1]?.from ?? null;
+      const amount = Math.min(base, to ?? Number.POSITIVE_INFINITY) - row.from;
+      brackets.push({ from: row.from, to, amount, rate: row.rate, tax: amount * row.rate });
+    });
+  }
+  return { base, brackets, total: applyScale(base, scale) };
+}
+
 /** Marginal rate of the row the base falls into. */
 export function marginalRate(base: number, scale: readonly ScaleRow[]): number {
   return rowFor(Math.max(base, 0), scale)?.rate ?? 0;
