@@ -1,0 +1,38 @@
+# Especificación
+
+Versión productiva del proyecto de aprendizaje `herramientas-economicas`. Recoge los requisitos de su `docs/SPEC.md` y añade la calculadora de hipoteca.
+
+## Producto
+
+Web con herramientas financieras: home y tres calculadoras. Interfaz en español; código, nombres y commits en inglés.
+
+### Calculadora de interés compuesto
+
+- **Entradas**: capital inicial, aportación periódica (mensual o anual), momento de la aportación (inicio/final), rentabilidad anual esperada, frecuencia de capitalización y plazo en años.
+- **Salidas**: capital final, total aportado, intereses generados, tabla de evolución año a año y gráfico.
+- **Extras (hechos)**: ajuste por inflación (valor real), comisiones anuales y parámetros en la URL para compartir una simulación.
+
+### Calculadora de hipoteca
+
+- **Entradas**: precio de la vivienda (opcional), importe del préstamo, plazo, tipo fijo / variable (Euríbor + diferencial) / mixto, años a tipo fijo, ingresos netos mensuales (opcional).
+- **Salidas**: cuota mensual (y cuota del tramo variable en mixtas), intereses totales, total pagado, porcentaje financiado, tasa de esfuerzo, gráfico y cuadro de amortización anual.
+
+### Calculadora de sueldo neto (España, territorio común)
+
+- **Entradas**: salario bruto anual, número de pagas (12 o 14), comunidad autónoma, año fiscal, edad, tipo de contrato, situación familiar, hijos (edad, discapacidad, cómputo por mitad), ascendientes a cargo (edad, discapacidad, convivencia) y discapacidad del trabajador.
+- **Salidas**: desglose de cotizaciones a la Seguridad Social, base para el tipo de retención, mínimo personal y familiar, tipo de retención de IRPF, neto anual, neto por paga, estimación de la cuota anual y resultado de la declaración, coste para la empresa.
+- **Parámetros fiscales**: en datos versionados por año y comunidad, con la fuente oficial citada junto a cada valor. Nunca se inventan.
+- **Retención vs cuota**: se calculan las dos (ver ADR 0005).
+- **Alcance**: año fiscal 2026; escala estatal + Comunidad de Madrid. El resto de comunidades de régimen común calculan la retención y muestran que la estimación de la declaración aún no está disponible. País Vasco y Navarra (régimen foral) quedan fuera y la interfaz lo dice.
+- **Aviso legal**: resultados orientativos, no asesoramiento fiscal.
+
+## Requisitos de calidad
+
+Accesible (WCAG 2.2 AA, auditado con axe en E2E), responsive, rápida (páginas estáticas), sin backend: los cálculos son funciones puras.
+
+## Pendiente / ideas
+
+- Añadir el resto de comunidades autónomas de régimen común (escala y mínimos autonómicos).
+- Deducciones autonómicas y tributación conjunta en la estimación de la declaración.
+- Amortizaciones anticipadas en la hipoteca.
+- Despliegue en Vercel con dominio en Cloudflare, protección de rama y Dependabot/Renovate.

@@ -1,0 +1,35 @@
+# Dependencies
+/node_modules
+/.pnp
+.pnp.js
+
+# Next.js
+/.next/
+/out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Testing
+/coverage
+/test-results
+/playwright-report
+
+# Env files
+.env*
+!.env.example
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Misc
+/tmp
+/out-tsc
+.DS_Store
+.vscode/*
+
+# Playwright
+/blob-report
+/playwright/.cache
