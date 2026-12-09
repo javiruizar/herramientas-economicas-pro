@@ -41,12 +41,28 @@ test.describe("compound interest", () => {
 });
 
 test.describe("mortgage", () => {
-  test("computes the monthly payment", async ({ page }) => {
+  test("computes the monthly payment (also from links using the old `years` parameter)", async ({
+    page,
+  }) => {
     await page.goto(
       "/hipoteca?loanAmount=200000&years=30&rateType=fixed&fixedRatePct=3&homePrice=0&monthlyIncome=0",
     );
     // P·i/(1-(1+i)^-n) with i = 0,25 % and n = 360 -> 843,21 €
     await expect(page.getByText(/843,21\s€/).first()).toBeVisible();
+  });
+
+  test("accepts the term in months and converts when switching units", async ({ page }) => {
+    await page.goto("/hipoteca");
+    const term = page.getByLabel("Plazo");
+    await expect(term).toHaveValue("30");
+    await page.getByText("Meses", { exact: true }).click();
+    await expect(term).toHaveValue("360");
+    await term.fill("306");
+    await expect(page.getByText("306 cuotas mensuales (25 años y 6 meses)")).toBeVisible();
+    await expect(page).toHaveURL(
+      /term=306&termUnit=months|termUnit=months.*term=306|term=306.*termUnit=months/,
+    );
+    await expect(page.getByRole("rowheader", { name: "26 (6 meses)" })).toBeVisible();
   });
 
   test("shows the variable stage for mixed loans", async ({ page }) => {

@@ -4,7 +4,7 @@ import { calculateMortgage, effortRatio, frenchPayment, type MortgageInput } fro
 
 const fixed: MortgageInput = {
   loanAmount: 200_000,
-  years: 30,
+  months: 360,
   rateType: "fixed",
   fixedRate: 0.03,
   fixedYears: 10,
@@ -55,17 +55,34 @@ describe("calculateMortgage", () => {
     fc.assert(
       fc.property(
         fc.double({ min: 1_000, max: 1e6, noNaN: true }),
-        fc.integer({ min: 1, max: 40 }),
+        fc.integer({ min: 1, max: 480 }),
         fc.double({ min: 0, max: 0.15, noNaN: true }),
-        (loanAmount, years, fixedRate) => {
-          const r = calculateMortgage({ ...fixed, loanAmount, years, fixedRate });
+        (loanAmount, months, fixedRate) => {
+          const r = calculateMortgage({ ...fixed, loanAmount, months, fixedRate });
           expect(Math.abs(r.totalPaid - r.totalInterest - loanAmount)).toBeLessThan(
             1e-6 * loanAmount,
           );
-          expect(r.rows).toHaveLength(years);
+          expect(r.rows).toHaveLength(Math.ceil(months / 12));
         },
       ),
     );
+  });
+});
+
+describe("terms that are not whole years", () => {
+  it("handles a 25 years and 6 months term (306 instalments)", () => {
+    const r = calculateMortgage({ ...fixed, months: 306 });
+    expect(r.stages[0]?.monthlyPayment).toBeCloseTo(frenchPayment(200_000, 0.03, 306), 8);
+    expect(r.rows).toHaveLength(26);
+    // The last row only covers the remaining 6 months.
+    expect(r.rows.at(-1)?.paid).toBeCloseTo(6 * frenchPayment(200_000, 0.03, 306), 6);
+    expect(r.rows.at(-1)?.remaining).toBeCloseTo(0, 6);
+  });
+
+  it("handles terms shorter than a year", () => {
+    const r = calculateMortgage({ ...fixed, loanAmount: 6_000, months: 6, fixedRate: 0 });
+    expect(r.stages[0]?.monthlyPayment).toBe(1_000);
+    expect(r.rows).toEqual([{ year: 1, paid: 6_000, interest: 0, principal: 6_000, remaining: 0 }]);
   });
 });
 

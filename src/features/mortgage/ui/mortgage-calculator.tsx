@@ -6,11 +6,19 @@ import { NumberField, RadioGroup, type Option } from "@/components/form/fields";
 import { ShareButton } from "@/components/share-button";
 import { Card, Notice, SectionTitle, Stat } from "@/components/ui";
 import { formatEur, formatPercent } from "@/lib/format";
-import { toInputString } from "@/lib/number-input";
+import { parseLocaleNumber, toInputString } from "@/lib/number-input";
 import { readParams, useSyncQueryString, type RawValues } from "@/lib/url-state";
 import { fieldErrors } from "@/lib/validation";
 import { calculateMortgage, effortRatio, type RateType } from "../domain/mortgage";
-import { MORTGAGE_DEFAULTS, mortgageFormSchema, toDomainInput } from "../domain/schema";
+import {
+  describeTerm,
+  MAX_TERM_MONTHS,
+  MORTGAGE_DEFAULTS,
+  mortgageFormSchema,
+  termInMonths,
+  toDomainInput,
+  type TermUnit,
+} from "../domain/schema";
 import { MortgageChart } from "./mortgage-chart";
 
 const DEFAULT_RAW: RawValues = Object.fromEntries(
@@ -26,10 +34,37 @@ const RATE_OPTIONS: Option<RateType>[] = [
   { value: "mixed", label: "Mixta" },
 ];
 
+const TERM_UNIT_OPTIONS: Option<TermUnit>[] = [
+  { value: "years", label: "Años" },
+  { value: "months", label: "Meses" },
+];
+
+/** Reads the simulation from the URL; links created before the term unit existed used `years=`. */
+export function readMortgageParams(params: URLSearchParams): RawValues {
+  const values = readParams(params, DEFAULT_RAW);
+  const legacyYears = params.get("years");
+  if (legacyYears !== null && !params.has("term")) {
+    return { ...values, term: legacyYears, termUnit: "years" };
+  }
+  return values;
+}
+
+/**
+ * Converts the typed term when the unit changes so the loan stays the same: 30 años -> 360 meses.
+ * From months to years it rounds to whole years (306 meses -> 26 años), shown in the field hint.
+ */
+export function convertTerm(raw: RawValues, unit: TermUnit): RawValues {
+  if (raw.termUnit === unit) return raw;
+  const value = parseLocaleNumber(raw.term ?? "");
+  if (!Number.isInteger(value) || value <= 0) return { ...raw, termUnit: unit };
+  const converted = unit === "months" ? value * 12 : Math.max(1, Math.round(value / 12));
+  return { ...raw, termUnit: unit, term: String(converted) };
+}
+
 export function MortgageCalculatorFromUrl() {
   const params = useSearchParams();
   return (
-    <MortgageCalculator initial={readParams(new URLSearchParams(params.toString()), DEFAULT_RAW)} />
+    <MortgageCalculator initial={readMortgageParams(new URLSearchParams(params.toString()))} />
   );
 }
 
@@ -44,6 +79,8 @@ export function MortgageCalculator({ initial = DEFAULT_RAW }: { readonly initial
   useSyncQueryString(parsed.success ? new URLSearchParams(raw).toString() : null);
 
   const rateType = (raw.rateType ?? "fixed") as RateType;
+  const termUnit = (raw.termUnit ?? "years") as TermUnit;
+  const months = form ? termInMonths(form) : null;
   const firstStage = result?.stages[0];
   const secondStage = result?.stages[1];
   const ltv = form && form.homePrice > 0 ? form.loanAmount / form.homePrice : null;
@@ -75,14 +112,27 @@ export function MortgageCalculator({ initial = DEFAULT_RAW }: { readonly initial
             onChange={set("loanAmount")}
             error={errors.loanAmount}
           />
-          <NumberField
-            label="Plazo"
-            suffix="años"
-            integer
-            value={raw.years ?? ""}
-            onChange={set("years")}
-            error={errors.years}
-          />
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+            <NumberField
+              label="Plazo"
+              suffix={termUnit === "years" ? "años" : "meses"}
+              integer
+              value={raw.term ?? ""}
+              onChange={set("term")}
+              error={errors.term}
+              hint={
+                months !== null
+                  ? `${months} cuotas mensuales (${describeTerm(months)})`
+                  : `Máximo ${MAX_TERM_MONTHS / 12} años o ${MAX_TERM_MONTHS} meses.`
+              }
+            />
+            <RadioGroup
+              legend="Unidad"
+              value={termUnit}
+              onChange={(unit) => setRaw((prev) => convertTerm(prev, unit))}
+              options={TERM_UNIT_OPTIONS}
+            />
+          </div>
           <RadioGroup
             legend="Tipo de interés"
             value={rateType}
@@ -174,8 +224,8 @@ export function MortgageCalculator({ initial = DEFAULT_RAW }: { readonly initial
                   ) : (
                     <Stat
                       label="Número de cuotas"
-                      value={String(form.years * 12)}
-                      detail={`${form.years} años`}
+                      value={String(months)}
+                      detail={describeTerm(months ?? 0)}
                     />
                   )}
                   <Stat label="Intereses totales" value={formatEur(result.totalInterest)} />
@@ -272,6 +322,14 @@ export function MortgageCalculator({ initial = DEFAULT_RAW }: { readonly initial
                       >
                         <th scope="row" className="px-3 py-2 text-left font-medium">
                           {row.year}
+                          {months !== null && row.year * 12 > months && (
+                            <>
+                              {" "}
+                              <span className="font-normal text-slate-600">
+                                ({months % 12} {months % 12 === 1 ? "mes" : "meses"})
+                              </span>
+                            </>
+                          )}
                         </th>
                         <td className="px-3 py-2">{formatEur(row.paid)}</td>
                         <td className="px-3 py-2">{formatEur(row.interest)}</td>

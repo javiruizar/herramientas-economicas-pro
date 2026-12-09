@@ -3,7 +3,8 @@ export type RateType = (typeof RATE_TYPES)[number];
 
 export interface MortgageInput {
   readonly loanAmount: number;
-  readonly years: number;
+  /** Term in months (number of monthly instalments). */
+  readonly months: number;
   readonly rateType: RateType;
   /** Annual nominal rate (TIN) as a fraction, used by fixed loans and the fixed stage of mixed ones. */
   readonly fixedRate: number;
@@ -46,7 +47,7 @@ export function frenchPayment(principal: number, annualRate: number, months: num
 }
 
 function rateSchedule(input: MortgageInput): { untilMonth: number; annualRate: number }[] {
-  const totalMonths = Math.round(input.years * 12);
+  const totalMonths = Math.round(input.months);
   const variableRate = input.euribor + input.spread;
   switch (input.rateType) {
     case "fixed":
@@ -63,8 +64,12 @@ function rateSchedule(input: MortgageInput): { untilMonth: number; annualRate: n
   }
 }
 
+/**
+ * Rows are grouped by loan year (months 1-12, 13-24...). When the term is not a whole number of
+ * years, the last row covers only the remaining months.
+ */
 export function calculateMortgage(input: MortgageInput): MortgageResult {
-  const totalMonths = Math.round(input.years * 12);
+  const totalMonths = Math.round(input.months);
   const schedule = rateSchedule(input);
 
   let balance = input.loanAmount;
