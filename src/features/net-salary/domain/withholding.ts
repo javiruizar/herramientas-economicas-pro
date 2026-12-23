@@ -1,4 +1,5 @@
 import { round2, scaleBreakdown, truncate2, type ScaleBreakdown } from "@/lib/money";
+import { hasLaPalmaDeduction, hasSixtyPercentDeduction } from "./ceuta-melilla";
 import { netEarnedIncome, type NetEarnedIncome } from "./earned-income";
 import type { FiscalYearParams } from "./params/types";
 import {
@@ -25,6 +26,17 @@ export interface WithholdingResult {
   readonly quotaBeforeLimit: number;
   /** True when the 43 % limit reduced the quota. */
   readonly limitApplied: boolean;
+  /**
+   * Ceuta, Melilla and La Palma: the quota is reduced by 60 % (art. 80.2 RIRPF and D.A. 57ª LIRPF).
+   * 0 elsewhere.
+   */
+  readonly ceutaMelillaReduction: number;
+  /**
+   * La Palma: date (ISO) from which the reduced rate applies; earlier payments of the year kept the
+   * ordinary rate (D.A. 57ª.2 LIRPF). `null` otherwise.
+   */
+  readonly reducedFrom: string | null;
+  /** Quota used for the rate, after the limit and the Ceuta, Melilla or La Palma reduction. */
   readonly quota: number;
   /** Withholding rate as a fraction, truncated to two decimals of a percent (17,85 % -> 0.1785). */
   readonly rate: number;
@@ -43,8 +55,11 @@ function exemptionLimit(
 
 /**
  * Withholding rate applied in the payroll (retención a cuenta del IRPF), following the AEAT
- * algorithm for the fiscal year without the regularisation and Ceuta/Melilla/La Palma branches.
- * It does not depend on the region: the withholding scale is the same in all of territorio común.
+ * algorithm for the fiscal year without the regularisation branches.
+ * It does not depend on the region (the withholding scale and minimums are the same in all of
+ * territorio común), except for the 60 % reduction of residents working in Ceuta, Melilla or La
+ * Palma. For La Palma the reduction only applies to payments made from `laPalmaFrom`; this returns
+ * the reduced rate, which the payer applies from that date on.
  */
 export function withholding(
   input: NetSalaryInput,
@@ -81,6 +96,8 @@ export function withholding(
       quotaOnMinimum: null,
       quotaBeforeLimit: 0,
       limitApplied: false,
+      ceutaMelillaReduction: 0,
+      reducedFrom: null,
       quota: 0,
       rate: 0,
       amount: 0,
@@ -92,15 +109,25 @@ export function withholding(
   const quotaBeforeLimit = Math.max(0, quotaOnBase.total - quotaOnMinimum.total);
 
   // Art. 85.3 RIRPF: cap at 43 % of the income above the exemption limit.
-  let quota = quotaBeforeLimit;
+  let limitedQuota = quotaBeforeLimit;
   if (limit !== null && gross <= p.withholding.maxRateOverExemptionIncomeLimit) {
-    quota = Math.min(quota, Math.max(0, (gross - limit) * p.withholding.maxRateOverExemption));
+    limitedQuota = Math.min(
+      limitedQuota,
+      Math.max(0, (gross - limit) * p.withholding.maxRateOverExemption),
+    );
   }
-  const limitApplied = quota < quotaBeforeLimit;
+  const limitApplied = limitedQuota < quotaBeforeLimit;
+
+  // Ceuta, Melilla and La Palma: DIFERENCIA POSITIVA = CUOTA × 0,40.
+  const ceutaMelilla = hasSixtyPercentDeduction(input, p);
+  const quota = ceutaMelilla ? limitedQuota * p.withholding.ceutaMelillaQuotaFactor : limitedQuota;
 
   let ratePct = truncate2((quota / gross) * 100);
   if (input.contractType === "shortTemporary") {
-    ratePct = Math.max(ratePct, p.withholding.minRateShortContract * 100);
+    const minRate = ceutaMelilla
+      ? p.withholding.minRateShortContractCeutaMelilla
+      : p.withholding.minRateShortContract;
+    ratePct = Math.max(ratePct, minRate * 100);
   }
 
   const rate = ratePct / 100;
@@ -114,6 +141,8 @@ export function withholding(
     quotaOnMinimum,
     quotaBeforeLimit,
     limitApplied,
+    ceutaMelillaReduction: limitedQuota - quota,
+    reducedFrom: hasLaPalmaDeduction(input, p) ? p.withholding.laPalmaFrom : null,
     quota,
     rate,
     amount: round2((gross * ratePct) / 100),

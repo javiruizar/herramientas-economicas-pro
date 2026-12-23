@@ -13,7 +13,7 @@ const base: CompoundInterestInput = {
   contributionTiming: "end",
   annualRate: 0.05,
   compounding: "annual",
-  years: 10,
+  months: 120,
   inflationRate: 0,
   annualFee: 0,
 };
@@ -78,9 +78,74 @@ describe("calculateCompoundInterest", () => {
   });
 
   it("returns one row per year plus year 0", () => {
-    const result = calculateCompoundInterest({ ...base, initialCapital: 100, years: 3 });
+    const result = calculateCompoundInterest({ ...base, initialCapital: 100, months: 36 });
     expect(result.rows.map((r) => r.year)).toEqual([0, 1, 2, 3]);
+    expect(result.rows.map((r) => r.months)).toEqual([0, 12, 24, 36]);
     expect(result.rows[0]?.balance).toBe(100);
+  });
+
+  it("supports terms that are not whole years, with a partial last row", () => {
+    const result = calculateCompoundInterest({ ...base, initialCapital: 1_000, months: 18 });
+    expect(result.rows.map((r) => [r.year, r.months])).toEqual([
+      [0, 0],
+      [1, 12],
+      [2, 18],
+    ]);
+    expect(result.finalBalance).toBeCloseTo(1_000 * 1.05 ** 1.5, 8);
+  });
+
+  it("works with terms shorter than a year", () => {
+    const result = calculateCompoundInterest({
+      ...base,
+      contribution: 100,
+      contributionFrequency: "monthly",
+      months: 5,
+    });
+    expect(result.totalContributed).toBe(500);
+    expect(result.rows.map((r) => r.months)).toEqual([0, 5]);
+  });
+
+  it.each([
+    ["start", 200],
+    ["end", 100],
+  ] as const)(
+    "with annual contributions at the %s, a partial last year gets only the start one",
+    (contributionTiming, contributed) => {
+      const result = calculateCompoundInterest({
+        ...base,
+        contribution: 100,
+        contributionTiming,
+        months: 18,
+      });
+      expect(result.totalContributed).toBe(contributed);
+    },
+  );
+
+  it("keeps the purchasing power when the return equals inflation (TAE = inflation)", () => {
+    const result = calculateCompoundInterest({
+      ...base,
+      initialCapital: 10_000,
+      annualRate: 0.01,
+      inflationRate: 0.01,
+      months: 240,
+    });
+    expect(result.realFinalBalance).toBeCloseTo(10_000, 8);
+  });
+
+  it("deflates each contribution from the month it is made when return equals inflation", () => {
+    const result = calculateCompoundInterest({
+      ...base,
+      contribution: 100,
+      contributionFrequency: "monthly",
+      annualRate: 0.01,
+      inflationRate: 0.01,
+      months: 24,
+    });
+    // Each contribution keeps its value in euros of the month it was made: 100 / 1,01^(t/12).
+    let expected = 0;
+    for (let t = 1; t <= 24; t++) expected += 100 / 1.01 ** (t / 12);
+    expect(result.realFinalBalance).toBeCloseTo(expected, 8);
+    expect(result.realFinalBalance).toBeLessThan(result.totalContributed);
   });
 
   it("discounts inflation to express the real value", () => {
@@ -106,7 +171,7 @@ describe("calculateCompoundInterest", () => {
           contribution: fc.double({ min: 0, max: 1e4, noNaN: true }),
           annualRate: fc.double({ min: -0.2, max: 0.3, noNaN: true }),
           annualFee: fc.double({ min: 0, max: 0.03, noNaN: true }),
-          years: fc.integer({ min: 1, max: 50 }),
+          months: fc.integer({ min: 1, max: 600 }),
           contributionFrequency: fc.constantFrom("monthly", "annual") as fc.Arbitrary<
             "monthly" | "annual"
           >,

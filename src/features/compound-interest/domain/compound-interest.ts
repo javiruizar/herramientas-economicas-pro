@@ -21,11 +21,6 @@ const COMPOUNDINGS_PER_YEAR: Record<CompoundingFrequency, number> = {
   daily: 365,
 };
 
-const CONTRIBUTIONS_PER_YEAR: Record<ContributionFrequency, number> = {
-  monthly: 12,
-  annual: 1,
-};
-
 export interface CompoundInterestInput {
   readonly initialCapital: number;
   readonly contribution: number;
@@ -34,7 +29,8 @@ export interface CompoundInterestInput {
   /** Nominal annual rate as a fraction (0.07 = 7 %). */
   readonly annualRate: number;
   readonly compounding: CompoundingFrequency;
-  readonly years: number;
+  /** Term in months. */
+  readonly months: number;
   /** Expected annual inflation as a fraction, used to express results in today's euros. */
   readonly inflationRate: number;
   /** Annual fee over the balance as a fraction (e.g. TER of a fund). */
@@ -42,7 +38,10 @@ export interface CompoundInterestInput {
 }
 
 export interface YearRow {
+  /** Year of the investment (1 = months 1-12). The last row may cover only part of a year. */
   readonly year: number;
+  /** Months elapsed since the start: 12 × year, except in a partial last year. */
+  readonly months: number;
   /** Money put in so far (initial capital + contributions). */
   readonly contributed: number;
   /** Gross interest earned so far. */
@@ -90,48 +89,58 @@ export function periodRate(
   return (1 + annualRate / m) ** (m / periodsPerYear) - 1;
 }
 
+/**
+ * Simulates month by month with the equivalent monthly rate, so the term can be any number of
+ * months. Annual contributions happen in the first month of each investment year ("start") or in
+ * its last month ("end"): in a partial last year only the "start" contribution happens.
+ */
 export function calculateCompoundInterest(input: CompoundInterestInput): CompoundInterestResult {
-  const p = CONTRIBUTIONS_PER_YEAR[input.contributionFrequency];
-  const rate = periodRate(input.annualRate, input.compounding, p);
-  const feeFactor = (1 - input.annualFee) ** (1 / p);
-  const years = Math.floor(input.years);
+  const rate = periodRate(input.annualRate, input.compounding, 12);
+  const feeFactor = (1 - input.annualFee) ** (1 / 12);
+  const totalMonths = Math.floor(input.months);
+  const contributesIn = (month: number): boolean =>
+    input.contributionFrequency === "monthly" ||
+    (input.contributionTiming === "start" ? month % 12 === 0 : month % 12 === 11);
 
   let balance = input.initialCapital;
   let contributed = input.initialCapital;
   let interest = 0;
   let fees = 0;
 
-  const rows: YearRow[] = [{ year: 0, contributed, interest, fees, balance, realBalance: balance }];
+  const row = (months: number): YearRow => ({
+    year: Math.ceil(months / 12),
+    months,
+    contributed,
+    interest,
+    fees,
+    balance,
+    realBalance: balance / (1 + input.inflationRate) ** (months / 12),
+  });
 
-  for (let year = 1; year <= years; year++) {
-    for (let period = 0; period < p; period++) {
-      if (input.contributionTiming === "start") {
-        balance += input.contribution;
-        contributed += input.contribution;
-      }
+  const rows: YearRow[] = [row(0)];
 
-      const periodInterest = balance * rate;
-      balance += periodInterest;
-      interest += periodInterest;
-
-      const periodFee = balance * (1 - feeFactor);
-      balance -= periodFee;
-      fees += periodFee;
-
-      if (input.contributionTiming === "end") {
-        balance += input.contribution;
-        contributed += input.contribution;
-      }
+  for (let month = 0; month < totalMonths; month++) {
+    const contributes = contributesIn(month);
+    if (contributes && input.contributionTiming === "start") {
+      balance += input.contribution;
+      contributed += input.contribution;
     }
 
-    rows.push({
-      year,
-      contributed,
-      interest,
-      fees,
-      balance,
-      realBalance: balance / (1 + input.inflationRate) ** year,
-    });
+    const monthInterest = balance * rate;
+    balance += monthInterest;
+    interest += monthInterest;
+
+    const monthFee = balance * (1 - feeFactor);
+    balance -= monthFee;
+    fees += monthFee;
+
+    if (contributes && input.contributionTiming === "end") {
+      balance += input.contribution;
+      contributed += input.contribution;
+    }
+
+    const elapsed = month + 1;
+    if (elapsed % 12 === 0 || elapsed === totalMonths) rows.push(row(elapsed));
   }
 
   const last = rows.at(-1)!;

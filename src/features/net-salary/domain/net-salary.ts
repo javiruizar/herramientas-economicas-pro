@@ -1,5 +1,6 @@
 import { annualTax, type AnnualTaxResult } from "./annual-tax";
 import { getRegionalParams, getYearParams } from "./params";
+import { regularization, type RegularizationResult } from "./regularization";
 import { socialSecurity, type SocialSecurityBreakdown } from "./social-security";
 import type { NetSalaryInput } from "./types";
 import { withholding, type WithholdingResult } from "./withholding";
@@ -19,6 +20,16 @@ export interface NetSalaryResult {
   readonly taxReturnBalance: number | null;
   /** Total cost for the employer, excluding work accident insurance (AT/EP). */
   readonly employerCost: number;
+  /**
+   * Salary change during the year: the regularised rate and the payslips with it. The other fields
+   * describe a whole year with the current salary. `null` without a change.
+   */
+  readonly regularization:
+    | (RegularizationResult & {
+        readonly netOrdinaryPayment: number;
+        readonly netExtraPayment: number | null;
+      })
+    | null;
 }
 
 export class UnsupportedYearError extends Error {
@@ -42,6 +53,8 @@ export function calculateNetSalary(input: NetSalaryInput): NetSalaryResult {
   const monthlyContributions = ss.total / 12;
   const paymentWithholding = grossPayment * wh.rate;
 
+  const reg = input.salaryChange ? regularization(input, input.salaryChange, params) : null;
+
   return {
     socialSecurity: ss,
     withholding: wh,
@@ -51,5 +64,10 @@ export function calculateNetSalary(input: NetSalaryInput): NetSalaryResult {
     netExtraPayment: input.payments === 14 ? grossPayment - paymentWithholding : null,
     taxReturnBalance: tax ? tax.total - wh.amount : null,
     employerCost: input.grossAnnual + ss.employerTotal,
+    regularization: reg && {
+      ...reg,
+      netOrdinaryPayment: grossPayment * (1 - reg.rate) - monthlyContributions,
+      netExtraPayment: input.payments === 14 ? grossPayment * (1 - reg.rate) : null,
+    },
   };
 }

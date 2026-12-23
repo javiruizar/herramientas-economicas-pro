@@ -1,6 +1,6 @@
 # 0005 – Alcance de la calculadora de sueldo neto
 
-- **Estado**: Aceptado
+- **Estado**: Aceptado. El punto 3 queda ampliado por el ADR 0007 (todas las comunidades de régimen común, y Ceuta y Melilla). La regularización por cambio de sueldo entra en el alcance (2026-12-23).
 - **Fecha**: 2026-12-09
 
 ## Contexto
@@ -22,7 +22,7 @@ El proyecto de aprendizaje dejó pendientes tres decisiones: qué calcula la her
 - Base de cotización = bruto / 12 con tope máximo; sin base mínima de grupo (solo afectaría a contratos parciales). Cotización de solidaridad sobre bruto / 12.
 - Coste empresa sin AT/EP (depende de la actividad).
 - Desempleo temporal al 1,60 % para cualquier contrato temporal (algunas modalidades, como los formativos o de sustitución, cotizan al 1,55 %).
-- Retención: sin regularizaciones, pensiones compensatorias, anualidades, movilidad geográfica, préstamos de vivienda ni Ceuta/Melilla/La Palma.
+- Retención: sin regularizaciones (salvo la de cambio de sueldo, añadida el 2026-12-23 según el apartado «Regularización» del algoritmo de la AEAT, causa 1), pensiones compensatorias, anualidades, movilidad geográfica, préstamos de vivienda ni Ceuta/Melilla/La Palma (después añadidos por el ADR 0007).
 - Si el salario está por debajo del límite excluyente, la retención es 0 aunque el contrato sea de menos de un año.
 
 ## Consecuencias

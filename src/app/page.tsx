@@ -60,6 +60,16 @@ export default function HomePage() {
           </Link>
           .
         </p>
+        <p className="mt-2">
+          ¿Por qué hice estas calculadoras?{" "}
+          <Link
+            href="/por-que-existe-esta-web"
+            className="text-brand-800 font-medium underline underline-offset-2"
+          >
+            Te lo cuento aquí
+          </Link>
+          .
+        </p>
       </section>
     </>
   );

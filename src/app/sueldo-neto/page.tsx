@@ -49,8 +49,9 @@ export default function NetSalaryPage() {
           <p>
             Por eso esta calculadora muestra las dos cosas: el{" "}
             <strong>neto que cobrarás cada mes</strong> (con la retención) y una{" "}
-            <strong>estimación de la declaración</strong> (con la cuota, de momento solo para la
-            Comunidad de Madrid).
+            <strong>estimación de la declaración</strong> (con la cuota, para tu comunidad
+            autónoma). Si vives y trabajas en Ceuta, Melilla o la isla de La Palma, la retención y
+            la cuota se reducen un 60 %.
           </p>
 
           <h2>Qué se descuenta de tu nómina</h2>

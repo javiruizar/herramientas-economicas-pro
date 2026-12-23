@@ -29,9 +29,10 @@ function disabilityAmount(
   degree: DisabilityDegree,
   reducedMobility: boolean,
   m: PersonalFamilyMinimums,
+  amounts: { readonly disability33: number; readonly disability65: number } = m,
 ): number {
   if (degree === "none") return 0;
-  const base = degree === "65plus" ? m.disability65 : m.disability33;
+  const base = degree === "65plus" ? amounts.disability65 : amounts.disability33;
   const assistance = degree === "65plus" || reducedMobility ? m.disabilityAssistance : 0;
   return base + assistance;
 }
@@ -63,7 +64,8 @@ export function personalFamilyMinimum(
     const ordinal = m.descendants[Math.min(index, 3)] ?? 0;
     descendants += ordinal * factor;
     if (child.age < 3) descendants += m.descendantUnder3 * factor;
-    descendantsDisability += disabilityAmount(child.disability, child.reducedMobility, m) * factor;
+    descendantsDisability +=
+      disabilityAmount(child.disability, child.reducedMobility, m, m.descendantDisability) * factor;
   });
 
   let ascendants = 0;

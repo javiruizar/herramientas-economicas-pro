@@ -35,6 +35,19 @@ export interface Ascendant {
   readonly cohabitants: number;
 }
 
+/** A salary change during the year, which makes the payer regularise the rate (art. 87 RIRPF). */
+export interface SalaryChange {
+  /** Annual gross salary before the change. */
+  readonly previousGrossAnnual: number;
+  /** Month (2 = February … 12 = December) of the first payslip with the new salary. */
+  readonly fromMonth: number;
+  /**
+   * True when the new salary counts from 1 January and the difference for the earlier months is
+   * paid as arrears; false when it only applies from `fromMonth`.
+   */
+  readonly backdated: boolean;
+}
+
 export interface NetSalaryInput {
   readonly year: number;
   readonly region: RegionCode;
@@ -54,4 +67,16 @@ export interface NetSalaryInput {
   readonly ascendants: readonly Ascendant[];
   readonly disability: DisabilityDegree;
   readonly reducedMobility: boolean;
+  /**
+   * Only for residents of Ceuta or Melilla: the work is done there, so the salary is income
+   * obtained in Ceuta or Melilla (art. 68.4.3º.a LIRPF) and gets the 60 % deduction.
+   */
+  readonly worksInCeutaMelilla: boolean;
+  /**
+   * Only for residents of Canarias: lives and works on the island of La Palma, which gets the same
+   * 60 % deduction in the years set by D.A. 57ª LIRPF.
+   */
+  readonly worksInLaPalma: boolean;
+  /** `null` when the salary did not change during the year. */
+  readonly salaryChange: SalaryChange | null;
 }

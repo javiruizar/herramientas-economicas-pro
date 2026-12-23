@@ -8,7 +8,7 @@ Web con herramientas financieras: home y tres calculadoras. Interfaz en español
 
 ### Calculadora de interés compuesto
 
-- **Entradas**: capital inicial, aportación periódica (mensual o anual), momento de la aportación (inicio/final), rentabilidad anual esperada, frecuencia de capitalización y plazo en años.
+- **Entradas**: capital inicial, aportación periódica (mensual o anual), momento de la aportación (inicio/final), rentabilidad anual esperada, frecuencia de capitalización y plazo en años o meses.
 - **Salidas**: capital final, total aportado, intereses generados, tabla de evolución año a año y gráfico.
 - **Extras (hechos)**: ajuste por inflación (valor real), comisiones anuales y parámetros en la URL para compartir una simulación.
 
@@ -23,7 +23,8 @@ Web con herramientas financieras: home y tres calculadoras. Interfaz en español
 - **Salidas**: desglose de cotizaciones a la Seguridad Social, base para el tipo de retención, mínimo personal y familiar, tipo de retención de IRPF, neto anual, neto por paga, estimación de la cuota anual y resultado de la declaración, coste para la empresa.
 - **Parámetros fiscales**: en datos versionados por año y comunidad, con la fuente oficial citada junto a cada valor. Nunca se inventan.
 - **Retención vs cuota**: se calculan las dos (ver ADR 0005).
-- **Alcance**: año fiscal 2026; escala estatal + Comunidad de Madrid. El resto de comunidades de régimen común calculan la retención y muestran que la estimación de la declaración aún no está disponible. País Vasco y Navarra (régimen foral) quedan fuera y la interfaz lo dice.
+- **Cambio de sueldo durante el año**: casilla opcional (sueldo anterior, mes de la primera nómina con el nuevo y si hay atrasos desde enero) que calcula el tipo regularizado del art. 87 RIRPF y el neto por nómina desde ese mes.
+- **Alcance**: año fiscal 2026; escala estatal + escala y mínimos autonómicos de las 15 comunidades de régimen común, y Ceuta, Melilla y La Palma con la reducción del 60 % en la retención y en la cuota (ver ADR 0007). País Vasco y Navarra (régimen foral) quedan fuera y la interfaz lo dice.
 - **Aviso legal**: resultados orientativos, no asesoramiento fiscal.
 
 ## Requisitos de calidad
@@ -32,7 +33,7 @@ Accesible (WCAG 2.2 AA, auditado con axe en E2E), responsive, rápida (páginas 
 
 ## Pendiente / ideas
 
-- Añadir el resto de comunidades autónomas de régimen común (escala y mínimos autonómicos).
+- País Vasco y Navarra (régimen foral: tablas de retención y tarifa propias).
 - Deducciones autonómicas y tributación conjunta en la estimación de la declaración.
 - Amortizaciones anticipadas en la hipoteca.
 - Despliegue en Vercel con dominio en Cloudflare, protección de rama y Dependabot/Renovate.

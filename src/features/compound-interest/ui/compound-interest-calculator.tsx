@@ -7,6 +7,7 @@ import { ShareButton } from "@/components/share-button";
 import { Card, SectionTitle, Stat } from "@/components/ui";
 import { formatEur, formatPercent } from "@/lib/format";
 import { toInputString } from "@/lib/number-input";
+import { convertTerm, describeTerm, termInMonths, type TermUnit } from "@/lib/term";
 import { readParams, useSyncQueryString, type RawValues } from "@/lib/url-state";
 import { fieldErrors } from "@/lib/validation";
 import {
@@ -18,6 +19,7 @@ import {
 import {
   COMPOUND_INTEREST_DEFAULTS,
   compoundInterestFormSchema,
+  MAX_TERM_MONTHS,
   toDomainInput,
 } from "../domain/schema";
 import { CompoundInterestChart } from "./compound-interest-chart";
@@ -47,12 +49,27 @@ const TIMING_OPTIONS: Option<ContributionTiming>[] = [
   { value: "end", label: "Al final del periodo" },
 ];
 
+const TERM_UNIT_OPTIONS: Option<TermUnit>[] = [
+  { value: "years", label: "Años" },
+  { value: "months", label: "Meses" },
+];
+
+/** Reads the simulation from the URL; links created before the term unit existed used `years=`. */
+export function readCompoundInterestParams(params: URLSearchParams): RawValues {
+  const values = readParams(params, DEFAULT_RAW);
+  const legacyYears = params.get("years");
+  if (legacyYears !== null && !params.has("term")) {
+    return { ...values, term: legacyYears, termUnit: "years" };
+  }
+  return values;
+}
+
 /** Reads the initial simulation from the URL. Must be rendered inside <Suspense>. */
 export function CompoundInterestCalculatorFromUrl() {
   const params = useSearchParams();
   return (
     <CompoundInterestCalculator
-      initial={readParams(new URLSearchParams(params.toString()), DEFAULT_RAW)}
+      initial={readCompoundInterestParams(new URLSearchParams(params.toString()))}
     />
   );
 }
@@ -74,6 +91,8 @@ export function CompoundInterestCalculator({
   useSyncQueryString(parsed.success ? new URLSearchParams(raw).toString() : null);
 
   const showReal = (form?.inflationPct ?? 0) !== 0;
+  const termUnit = (raw.termUnit ?? "years") as TermUnit;
+  const months = form ? termInMonths(form) : null;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
@@ -121,14 +140,27 @@ export function CompoundInterestCalculator({
             options={COMPOUNDING_OPTIONS}
             hint="Cada cuánto se suman los intereses al capital."
           />
-          <NumberField
-            label="Plazo"
-            suffix="años"
-            integer
-            value={raw.years ?? ""}
-            onChange={set("years")}
-            error={errors.years}
-          />
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+            <NumberField
+              label="Plazo"
+              suffix={termUnit === "years" ? "años" : "meses"}
+              integer
+              value={raw.term ?? ""}
+              onChange={set("term")}
+              error={errors.term}
+              hint={
+                months !== null && termUnit === "months" && months >= 12
+                  ? describeTerm(months)
+                  : `Máximo ${MAX_TERM_MONTHS / 12} años o ${MAX_TERM_MONTHS} meses.`
+              }
+            />
+            <RadioGroup
+              legend="Unidad"
+              value={termUnit}
+              onChange={(unit) => setRaw((prev) => convertTerm(prev, unit))}
+              options={TERM_UNIT_OPTIONS}
+            />
+          </div>
           <details className="group rounded-lg border border-slate-200 p-3 open:bg-slate-50">
             <summary className="cursor-pointer text-sm font-medium text-slate-800">
               Opciones avanzadas: inflación y comisiones
@@ -168,7 +200,7 @@ export function CompoundInterestCalculator({
               <dl className="grid gap-3 sm:grid-cols-2">
                 <Stat
                   emphasis
-                  label={`Capital final a ${form.years} ${form.years === 1 ? "año" : "años"}`}
+                  label={`Capital final a ${describeTerm(months ?? 0)}`}
                   value={formatEur(result.finalBalance)}
                   detail={`TAE equivalente: ${formatPercent(result.effectiveAnnualRate)}`}
                 />
@@ -223,12 +255,12 @@ export function CompoundInterestCalculator({
             <Card>
               <SectionTitle id="ci-table">Evolución año a año</SectionTitle>
               <div
-                className="max-h-[28rem] overflow-auto rounded-lg border border-slate-200"
+                className="max-h-112 overflow-auto rounded-lg border border-slate-200"
                 tabIndex={0}
                 role="region"
                 aria-labelledby="ci-table"
               >
-                <table className="w-full min-w-[36rem] text-right text-sm tabular-nums">
+                <table className="w-full min-w-xl text-right text-sm tabular-nums">
                   <thead className="sticky top-0 bg-slate-100 text-slate-700">
                     <tr>
                       <th scope="col" className="px-3 py-2 text-left font-semibold">
@@ -263,6 +295,14 @@ export function CompoundInterestCalculator({
                       >
                         <th scope="row" className="px-3 py-2 text-left font-medium">
                           {row.year}
+                          {row.months % 12 !== 0 && (
+                            <>
+                              {" "}
+                              <span className="font-normal text-slate-600">
+                                ({row.months % 12} {row.months % 12 === 1 ? "mes" : "meses"})
+                              </span>
+                            </>
+                          )}
                         </th>
                         <td className="px-3 py-2">{formatEur(row.contributed)}</td>
                         <td className="px-3 py-2">{formatEur(row.interest)}</td>

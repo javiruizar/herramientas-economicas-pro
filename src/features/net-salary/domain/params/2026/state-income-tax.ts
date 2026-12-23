@@ -50,11 +50,16 @@ export const STATE_INCOME_TAX_2026: StateIncomeTaxParams = {
     slope: 0.2,
     limit: 20_048.45,
   },
+  ceutaMelillaDeduction: 0.6, // Art. 68.4.1º
+  // D.A. 57ª.1 (redacción del RDL 23/2026): también en 2026 para residentes en la isla de La Palma.
+  laPalmaDeduction: true,
   sources: [
     src("Art. 19.2 (gastos deducibles)"),
     src("Art. 20 (reducción por obtención de rendimientos del trabajo)"),
     src("Arts. 57 a 60 (mínimo personal y familiar)"),
     src("Art. 63 (escala general estatal)"),
+    src("Art. 68.4 (deducción por rentas obtenidas en Ceuta o Melilla)"),
+    src("D.A. 57ª.1 (deducción por residencia en la isla de La Palma), redacción del RDL 23/2026"),
     src(
       "D.A. 61ª (deducción por obtención de rendimientos del trabajo), redacción vigente en 2026",
     ),

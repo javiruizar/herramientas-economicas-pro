@@ -28,7 +28,22 @@ pnpm-debug.log*
 /tmp
 /out-tsc
 .DS_Store
+Thumbs.db
+*.pem
+
+# Editors and IDEs
 .vscode/*
+/.idea/
+*.iml
+
+# Deployment
+/.vercel
+
+# Local tools
+.claude/settings.local.json
+
+# Working notes (not published)
+/miniplan.md
 
 # Playwright
 /blob-report

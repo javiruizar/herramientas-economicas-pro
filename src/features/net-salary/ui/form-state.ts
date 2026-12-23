@@ -16,6 +16,21 @@ export interface RawAscendant {
   readonly cohabitants: string;
 }
 
+export interface RawSalaryChange {
+  readonly enabled: boolean;
+  readonly previousGrossAnnual: string;
+  /** "2" … "12", or "" while no month is chosen. */
+  readonly fromMonth: string;
+  readonly backdated: boolean;
+}
+
+export const NO_SALARY_CHANGE: RawSalaryChange = {
+  enabled: false,
+  previousGrossAnnual: "",
+  fromMonth: "",
+  backdated: false,
+};
+
 /** What the form holds before validation (numbers as typed text). */
 export interface RawNetSalary {
   readonly year: string;
@@ -27,6 +42,9 @@ export interface RawNetSalary {
   readonly familySituation: string;
   readonly disability: string;
   readonly reducedMobility: boolean;
+  readonly worksInCeutaMelilla: boolean;
+  readonly worksInLaPalma: boolean;
+  readonly salaryChange: RawSalaryChange;
   readonly children: readonly RawChild[];
   readonly ascendants: readonly RawAscendant[];
 }
@@ -55,6 +73,9 @@ export const DEFAULT_RAW_NET_SALARY: RawNetSalary = {
   familySituation: String(d.familySituation),
   disability: d.disability,
   reducedMobility: d.reducedMobility,
+  worksInCeutaMelilla: d.worksInCeutaMelilla,
+  worksInLaPalma: d.worksInLaPalma,
+  salaryChange: NO_SALARY_CHANGE,
   children: [],
   ascendants: [],
 };
@@ -92,6 +113,15 @@ export function encodeNetSalary(raw: RawNetSalary): string {
   const params = new URLSearchParams();
   for (const key of SCALAR_KEYS) params.set(key, raw[key]);
   if (raw.reducedMobility) params.set("mob", "1");
+  // Only meaningful in Ceuta and Melilla, where working there is the usual case.
+  if (!raw.worksInCeutaMelilla) params.set("cm", "0");
+  if (raw.worksInLaPalma) params.set("lp", "1");
+  if (raw.salaryChange.enabled) {
+    params.set("reg", "1");
+    params.set("old", raw.salaryChange.previousGrossAnnual);
+    params.set("from", raw.salaryChange.fromMonth);
+    if (raw.salaryChange.backdated) params.set("back", "1");
+  }
   if (raw.children.length > 0) {
     params.set(
       "c",
@@ -164,6 +194,17 @@ export function decodeNetSalary(params: URLSearchParams): RawNetSalary {
       ? rawDisability
       : "none",
     reducedMobility: params.get("mob") === "1",
+    worksInCeutaMelilla: params.get("cm") !== "0",
+    worksInLaPalma: params.get("lp") === "1",
+    salaryChange:
+      params.get("reg") === "1"
+        ? {
+            enabled: true,
+            previousGrossAnnual: params.get("old") ?? "",
+            fromMonth: params.get("from") ?? "",
+            backdated: params.get("back") === "1",
+          }
+        : NO_SALARY_CHANGE,
     children,
     ascendants,
   };

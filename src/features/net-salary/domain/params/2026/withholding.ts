@@ -33,9 +33,29 @@ export const WITHHOLDING_2026: WithholdingParams = {
   maxRateOverExemptionIncomeLimit: 35_200,
   // Tipo mínimo del 2 % para contratos de duración inferior al año (art. 86.2 RIRPF).
   minRateShortContract: 0.02,
+  // Ceuta y Melilla (art. 80.2 y 86.2 RIRPF): DIFERENCIA POSITIVA = CUOTA × 0,40 y tipo mínimo del
+  // 0,80 % en contratos de menos de un año.
+  ceutaMelillaQuotaFactor: 0.4,
+  minRateShortContractCeutaMelilla: 0.008,
+  // La Palma (D.A. 57ª.2 LIRPF, redacción del RDL 23/2026): las especialidades de Ceuta y Melilla
+  // se aplican a los rendimientos satisfechos desde la entrada en vigor del RDL 23/2026, el
+  // 10-9-2026 (algoritmo AEAT, pág. 4), regularizando el tipo en los primeros pagos desde entonces.
+  laPalmaFrom: "2026-09-10",
+  // Regularización (art. 87 RIRPF): el tipo regularizado no puede pasar del 47 % (19 % en Ceuta,
+  // Melilla y La Palma).
+  maxRegularizedRate: 0.47,
+  maxRegularizedRateCeutaMelilla: 0.19,
   sources: [
     src("Tabla 1: límites excluyentes de retención"),
     src("Tabla 2: escala de retención"),
     src("Cálculo de la base, cuota, límite del 43 % y tipo de retención"),
+    src("Tratamiento de Ceuta y Melilla (CEUMELI) y límites mínimos del tipo"),
+    src("Regularización: tipo regularizado (TIPOREG), límites generales y del art. 87.5 RIRPF"),
+    src("Normativa, pág. 4: RDL 23/2026 (La Palma, desde el 10 de septiembre de 2026)"),
+    {
+      title: "Ley 35/2006, del IRPF, texto consolidado (BOE-A-2006-20764)",
+      reference: "D.A. 57ª.2 (retenciones en la isla de La Palma), redacción del RDL 23/2026",
+      url: "https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764",
+    },
   ],
 };

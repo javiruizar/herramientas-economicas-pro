@@ -57,3 +57,31 @@ export function formatRate(fraction: number): string {
 export function formatPercent(fraction: number): string {
   return percentFormatter.format(fraction);
 }
+
+const dateFormatter = new Intl.DateTimeFormat("es-ES", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** "2026-09-10" -> "10 de septiembre de 2026". */
+export function formatIsoDate(iso: string): string {
+  return dateFormatter.format(new Date(`${iso}T00:00:00Z`));
+}
+
+/** Spanish month names, January first. */
+export const MONTH_NAMES = [
+  "enero",
+  "febrero",
+  "marzo",
+  "abril",
+  "mayo",
+  "junio",
+  "julio",
+  "agosto",
+  "septiembre",
+  "octubre",
+  "noviembre",
+  "diciembre",
+] as const;

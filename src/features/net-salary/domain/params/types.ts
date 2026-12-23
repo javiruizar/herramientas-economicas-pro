@@ -51,6 +51,14 @@ export interface PersonalFamilyMinimums {
   readonly disability33: number;
   readonly disability65: number;
   readonly disabilityAssistance: number;
+  /**
+   * Disability minimum for descendants, when a region sets it apart from the taxpayer's and the
+   * ascendants' (La Rioja). Assistance expenses keep `disabilityAssistance`.
+   */
+  readonly descendantDisability?: {
+    readonly disability33: number;
+    readonly disability65: number;
+  };
 }
 
 /** Reduction for earned income (art. 20 LIRPF), shared by the annual tax and the withholding. */
@@ -79,6 +87,13 @@ export interface StateIncomeTaxParams {
     readonly slope: number;
     readonly limit: number;
   };
+  /**
+   * Art. 68.4 LIRPF: share of the state + regional quotas deducted for income obtained in Ceuta or
+   * Melilla by their residents.
+   */
+  readonly ceutaMelillaDeduction: number;
+  /** D.A. 57ª LIRPF: the art. 68.4 deduction also applies to residents of La Palma this year. */
+  readonly laPalmaDeduction: boolean;
   readonly sources: readonly Source[];
 }
 
@@ -93,6 +108,19 @@ export interface WithholdingParams {
   readonly maxRateOverExemption: number;
   readonly maxRateOverExemptionIncomeLimit: number;
   readonly minRateShortContract: number;
+  /** Ceuta and Melilla (art. 80.2 RIRPF): the withholding quota is multiplied by this factor. */
+  readonly ceutaMelillaQuotaFactor: number;
+  /** Art. 86.2 RIRPF: minimum rate for contracts shorter than a year in Ceuta and Melilla. */
+  readonly minRateShortContractCeutaMelilla: number;
+  /**
+   * D.A. 57ª.2 LIRPF: date (ISO) from which payments to residents of La Palma get the Ceuta and
+   * Melilla withholding; earlier payments of the year keep the ordinary rate. `null` if it does
+   * not apply this year.
+   */
+  readonly laPalmaFrom: string | null;
+  /** Caps of the regularised rate (TIPOREG): general and Ceuta, Melilla or La Palma. */
+  readonly maxRegularizedRate: number;
+  readonly maxRegularizedRateCeutaMelilla: number;
   readonly sources: readonly Source[];
 }
 

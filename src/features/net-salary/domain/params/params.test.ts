@@ -39,6 +39,29 @@ describe.each(AVAILABLE_YEARS)("fiscal parameters %i", (year) => {
       const regional = getRegionalParams(year, code)!;
       expectConsistentScale(regional.scale);
       expect(regional.sources.length).toBeGreaterThan(0);
+      for (const s of regional.sources)
+        expect(s.url).toMatch(
+          /^https:\/\/(www\.boe\.es|sede\.agenciatributaria\.gob\.es|www\.hacienda\.gob\.es)\//,
+        );
+      // Art. 46.1.a) Ley 22/2009: regions may move each minimum by at most ±10 % of the state one.
+      const state = params.stateIncomeTax.minimums;
+      const m = regional.minimums;
+      const pairs: [number, number][] = [
+        [m.taxpayer, state.taxpayer],
+        [m.taxpayerOver65, state.taxpayerOver65],
+        [m.taxpayerOver75, state.taxpayerOver75],
+        ...m.descendants.map((d, i): [number, number] => [d, state.descendants[i]!]),
+        [m.descendantUnder3, state.descendantUnder3],
+        [m.ascendantOver65OrDisabled, state.ascendantOver65OrDisabled],
+        [m.ascendantOver75, state.ascendantOver75],
+        [m.disability33, state.disability33],
+        [m.disability65, state.disability65],
+        [m.disabilityAssistance, state.disabilityAssistance],
+      ];
+      for (const [regionalAmount, stateAmount] of pairs) {
+        expect(regionalAmount).toBeGreaterThanOrEqual(stateAmount * 0.9 - 1e-9);
+        expect(regionalAmount).toBeLessThanOrEqual(stateAmount * 1.1 + 1e-9);
+      }
     },
   );
 });

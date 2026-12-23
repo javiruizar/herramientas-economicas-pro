@@ -1,9 +1,7 @@
 import { z } from "zod";
 import { zNumber } from "@/lib/number-input";
+import { TERM_UNITS, termInMonths } from "@/lib/term";
 import { RATE_TYPES, type MortgageInput } from "./mortgage";
-
-export const TERM_UNITS = ["years", "months"] as const;
-export type TermUnit = (typeof TERM_UNITS)[number];
 
 /** Longest term accepted: 40 years (480 monthly instalments). */
 export const MAX_TERM_MONTHS = 480;
@@ -64,21 +62,6 @@ export const MORTGAGE_DEFAULTS: MortgageForm = {
   spreadPct: 0.75,
   monthlyIncome: 0,
 };
-
-export function termInMonths(form: { readonly term: number; readonly termUnit: TermUnit }): number {
-  return form.termUnit === "years" ? form.term * 12 : form.term;
-}
-
-/** "30 años", "306 meses (25 años y 6 meses)". */
-export function describeTerm(months: number): string {
-  const years = Math.floor(months / 12);
-  const rest = months % 12;
-  const y = `${years} ${years === 1 ? "año" : "años"}`;
-  const m = `${rest} ${rest === 1 ? "mes" : "meses"}`;
-  if (rest === 0) return y;
-  if (years === 0) return m;
-  return `${y} y ${m}`;
-}
 
 export function toDomainInput(form: MortgageForm): MortgageInput {
   return {

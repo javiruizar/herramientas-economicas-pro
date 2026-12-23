@@ -11,10 +11,11 @@ import {
 } from "@/components/form/fields";
 import { ShareButton } from "@/components/share-button";
 import { Card, Notice, SectionTitle } from "@/components/ui";
+import { MONTH_NAMES } from "@/lib/format";
 import { useSyncQueryString } from "@/lib/url-state";
 import { fieldErrors } from "@/lib/validation";
 import { calculateNetSalary } from "../domain/net-salary";
-import { AVAILABLE_YEARS, listRegions } from "../domain/params";
+import { AVAILABLE_YEARS, CEUTA_MELILLA, listRegions, type RegionCode } from "../domain/params";
 import { netSalaryFormSchema, toDomainInput } from "../domain/schema";
 import type { ContractType, DisabilityDegree } from "../domain/types";
 import { AscendantsList, ChildrenList, DISABILITY_OPTIONS } from "./family-lists";
@@ -23,8 +24,9 @@ import {
   DEFAULT_RAW_NET_SALARY,
   encodeNetSalary,
   type RawNetSalary,
+  type RawSalaryChange,
 } from "./form-state";
-import { NetSalaryDetails, NetSalaryResults } from "./net-salary-results";
+import { NetSalaryDetails, NetSalaryResults, RegularizationCard } from "./net-salary-results";
 
 const CONTRACT_OPTIONS: Option<ContractType>[] = [
   { value: "indefinite", label: "Indefinido" },
@@ -42,6 +44,19 @@ const FAMILY_OPTIONS: Option<string>[] = [
     value: "1",
     label: "Soltero/a, viudo/a, divorciado/a o separado/a con hijos a mi cargo en exclusiva",
   },
+];
+
+const CHANGE_MONTH_OPTIONS: Option<string>[] = [
+  { value: "", label: "Elige el mes" },
+  ...MONTH_NAMES.slice(1).map((name, i) => ({
+    value: String(i + 2),
+    label: name.charAt(0).toUpperCase() + name.slice(1),
+  })),
+];
+
+const BACKDATED_OPTIONS: Option<string>[] = [
+  { value: "no", label: "Solo desde ese mes" },
+  { value: "yes", label: "Desde enero (me pagan atrasos)" },
 ];
 
 const PAYMENT_OPTIONS: Option<string>[] = [
@@ -64,6 +79,11 @@ export function NetSalaryCalculator({
     <K extends keyof RawNetSalary>(key: K) =>
     (value: RawNetSalary[K]) =>
       setRaw((prev) => ({ ...prev, [key]: value }));
+
+  const setChange =
+    <K extends keyof RawSalaryChange>(key: K) =>
+    (value: RawSalaryChange[K]) =>
+      setRaw((prev) => ({ ...prev, salaryChange: { ...prev.salaryChange, [key]: value } }));
 
   const parsed = netSalaryFormSchema.safeParse(raw);
   const errors = fieldErrors(parsed.error);
@@ -105,6 +125,40 @@ export function NetSalaryCalculator({
               onChange={set("payments")}
               options={PAYMENT_OPTIONS}
             />
+            <CheckboxField
+              label="Mi sueldo ha cambiado este año"
+              checked={raw.salaryChange.enabled}
+              onChange={setChange("enabled")}
+              hint="Márcala si este año te han subido o bajado el sueldo. Tu empresa recalcula entonces el tipo de retención (regularización), y el que aplica desde ese mes no es el del año completo. Pon el sueldo nuevo en «Salario bruto anual»."
+            />
+            {raw.salaryChange.enabled && (
+              <fieldset className="border-brand-200 flex flex-col gap-4 border-l-2 pl-4">
+                <legend className="sr-only">Datos del cambio de sueldo</legend>
+                <NumberField
+                  label="Salario bruto anual anterior"
+                  suffix="€"
+                  value={raw.salaryChange.previousGrossAnnual}
+                  onChange={setChange("previousGrossAnnual")}
+                  error={errors["salaryChange.previousGrossAnnual"]}
+                  hint="El sueldo anual que tenías antes del cambio, con las pagas extra. Si solo sabes el bruto mensual, multiplícalo por el número de pagas."
+                />
+                <SelectField
+                  label="Mes de la primera nómina con el sueldo nuevo"
+                  value={raw.salaryChange.fromMonth}
+                  onChange={setChange("fromMonth")}
+                  options={CHANGE_MONTH_OPTIONS}
+                  error={errors["salaryChange.fromMonth"]}
+                  hint="Las nóminas de los meses anteriores se cobraron con el sueldo antiguo y su retención."
+                />
+                <RadioGroup
+                  legend="¿Desde cuándo cuenta el sueldo nuevo?"
+                  value={raw.salaryChange.backdated ? "yes" : "no"}
+                  onChange={(v) => setChange("backdated")(v === "yes")}
+                  options={BACKDATED_OPTIONS}
+                  hint="Elige «Desde enero» si en esa nómina te pagaron la diferencia de los meses anteriores (atrasos), como en muchas subidas de convenio."
+                />
+              </fieldset>
+            )}
             <div className="grid gap-4 sm:grid-cols-[7rem_minmax(0,1fr)]">
               <SelectField
                 label="Año fiscal"
@@ -125,6 +179,22 @@ export function NetSalaryCalculator({
               País Vasco y Navarra tienen régimen fiscal foral propio y quedan fuera de esta
               calculadora.
             </p>
+            {CEUTA_MELILLA.has(raw.region as RegionCode) && (
+              <CheckboxField
+                label={`Trabajo en ${region?.name ?? "la ciudad"}`}
+                checked={raw.worksInCeutaMelilla}
+                onChange={set("worksInCeutaMelilla")}
+                hint="Si vives y trabajas en Ceuta o Melilla, la retención y la cuota se reducen un 60 %."
+              />
+            )}
+            {raw.region === "canarias" && (
+              <CheckboxField
+                label="Vivo y trabajo en la isla de La Palma"
+                checked={raw.worksInLaPalma}
+                onChange={set("worksInLaPalma")}
+                hint="Hasta 2026, la retención y la cuota se reducen un 60 %, como en Ceuta y Melilla."
+              />
+            )}
             <SelectField
               label="Tipo de contrato"
               value={raw.contractType as ContractType}
@@ -214,6 +284,8 @@ export function NetSalaryCalculator({
             )}
           </div>
         </Card>
+
+        {result && form && <RegularizationCard form={form} result={result} />}
 
         {result && form && (
           <NetSalaryDetails form={form} result={result} regionName={region?.name ?? raw.region} />

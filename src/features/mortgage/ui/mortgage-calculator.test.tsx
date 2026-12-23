@@ -1,19 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { convertTerm, MortgageCalculator, readMortgageParams } from "./mortgage-calculator";
-
-describe("convertTerm", () => {
-  it.each([
-    [{ term: "30", termUnit: "years" }, "months", "360"],
-    [{ term: "360", termUnit: "months" }, "years", "30"],
-    [{ term: "306", termUnit: "months" }, "years", "26"],
-    [{ term: "5", termUnit: "months" }, "years", "1"],
-    [{ term: "", termUnit: "years" }, "months", ""],
-  ] as const)("%o to %s -> %s", (raw, unit, expected) => {
-    expect(convertTerm(raw, unit)).toMatchObject({ term: expected, termUnit: unit });
-  });
-});
+import { MortgageCalculator, readMortgageParams } from "./mortgage-calculator";
 
 describe("readMortgageParams", () => {
   it("maps the legacy `years` parameter", () => {

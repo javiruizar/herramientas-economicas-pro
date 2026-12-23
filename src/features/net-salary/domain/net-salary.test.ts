@@ -7,6 +7,8 @@ import { STATE_INCOME_TAX_2026 } from "./params/2026/state-income-tax";
 import { MADRID_2026 } from "./params/2026/regions/madrid";
 import { listRegions } from "./params";
 import { personalFamilyMinimum } from "./personal-family-minimum";
+import { paymentsBefore } from "./regularization";
+import { round2 } from "@/lib/money";
 import type { NetSalaryInput } from "./types";
 
 /**
@@ -25,6 +27,9 @@ const single30k: NetSalaryInput = {
   ascendants: [],
   disability: "none",
   reducedMobility: false,
+  worksInCeutaMelilla: true,
+  worksInLaPalma: false,
+  salaryChange: null,
 };
 
 describe("social security", () => {
@@ -135,7 +140,7 @@ describe("withholding (AEAT 2026 algorithm)", () => {
     const madrid = calculateNetSalary(single30k);
     const other = calculateNetSalary({ ...single30k, region: "galicia" });
     expect(other.withholding).toEqual(madrid.withholding);
-    expect(other.annualTax).toBeNull();
+    expect(other.annualTax?.regionalQuota).not.toBeCloseTo(madrid.annualTax?.regionalQuota ?? 0);
   });
 });
 
@@ -251,11 +256,226 @@ describe("building blocks", () => {
     expect(m.descendants).toBe(0);
   });
 
-  it("marks País Vasco and Navarra as foral and Madrid as available", () => {
+  it("marks País Vasco and Navarra as foral and every other region as available", () => {
     const regions = listRegions(2026);
     expect(regions.find((r) => r.code === "pais-vasco")?.status).toBe("foral");
     expect(regions.find((r) => r.code === "navarra")?.status).toBe("foral");
-    expect(regions.find((r) => r.code === "madrid")?.status).toBe("available");
-    expect(regions.find((r) => r.code === "cataluna")?.status).toBe("pending");
+    const common = regions.filter((r) => r.code !== "pais-vasco" && r.code !== "navarra");
+    expect(common).toHaveLength(17);
+    for (const r of common) expect(r.status, r.code).toBe("available");
+  });
+});
+
+describe("annual tax estimate in other regions (single, 30.000 €, base liquidable 26.050)", () => {
+  // State quota is always 2.463 (see the Madrid case). Regional quota = scale(26.050) - scale(minimum).
+  it.each([
+    // Andalucía: 2.207 + 4.950 × 15 % = 2.949,5; minimum 5.790 × 9,5 % = 550,05
+    ["andalucia", 2_949.5 - 550.05],
+    // Cataluña: 2.375 + 4.050 × 16 % = 3.023; minimum (state) 5.550 × 9,5 % = 527,25
+    ["cataluna", 3_023 - 527.25],
+    // Comunitat Valenciana 2026: 2.226 + 4.050 × 14,6 % = 2.817,3; minimum 6.105 × 8,8 % = 537,24
+    ["comunidad-valenciana", 2_817.3 - 537.24],
+    // Extremadura 2026: 2.360,5 + 1.850 × 17,5 % = 2.684,25; minimum 5.550 × 7,75 % = 430,125
+    ["extremadura", 2_684.25 - 430.125],
+    // Illes Balears: 1.800 + 8.050 × 14,25 % = 2.947,125; general minimum not raised: 5.550 × 9 %
+    ["baleares", 2_947.125 - 499.5],
+    // Asturias: 1.751,36 + 8.342,8 × 14 % = 2.919,352; minimum 6.105 × 9 % = 549,45
+    ["asturias", 2_919.352 - 549.45],
+    // Ceuta (art. 65 LIRPF scale, state minimum): same as the state quota
+    ["ceuta", 2_463],
+  ] as const)("%s", (region, regionalQuota) => {
+    const { annualTax } = calculateNetSalary({
+      ...single30k,
+      region,
+      worksInCeutaMelilla: false,
+    });
+    expect(annualTax?.stateQuota).toBeCloseTo(2_463, 6);
+    expect(annualTax?.regionalQuota).toBeCloseTo(regionalQuota, 6);
+    expect(annualTax?.ceutaMelillaDeduction).toBe(0);
+  });
+
+  it("Illes Balears raises the second descendant's minimum but not the first one's", () => {
+    const child = (age: number) => ({
+      age,
+      disability: "none" as const,
+      reducedMobility: false,
+      shared: false,
+    });
+    const { annualTax } = calculateNetSalary({
+      ...single30k,
+      region: "baleares",
+      children: [child(10), child(8)],
+    });
+    // 2.400 (1st, state) + 2.970 (2nd, +10 %)
+    expect(annualTax?.regionalMinimum.descendants).toBe(5_370);
+    expect(annualTax?.stateMinimum.descendants).toBe(5_100);
+  });
+
+  it("La Rioja raises only the disability minimum of descendants", () => {
+    const child = { age: 10, disability: "33to65" as const, reducedMobility: false, shared: false };
+    const { annualTax } = calculateNetSalary({
+      ...single30k,
+      region: "la-rioja",
+      disability: "33to65",
+      children: [child],
+    });
+    // Taxpayer disability keeps 3.000; the child's goes from 3.000 to 3.300.
+    expect(annualTax?.regionalMinimum.disability).toBe(6_300);
+    expect(annualTax?.stateMinimum.disability).toBe(6_000);
+  });
+});
+
+describe("Ceuta and Melilla", () => {
+  const ceuta: NetSalaryInput = { ...single30k, region: "ceuta" };
+
+  it("reduces the withholding quota by 60 % for residents working there", () => {
+    const common = calculateNetSalary(single30k).withholding;
+    const { withholding } = calculateNetSalary(ceuta);
+    expect(withholding.quota).toBeCloseTo(common.quota * 0.4, 8);
+    expect(withholding.ceutaMelillaReduction).toBeCloseTo(common.quota * 0.6, 8);
+    // cuota = 4.926 × 0,40 = 1.970,40 -> 1.970,40 / 30.000 = 6,568 % -> truncado 6,56 %
+    expect(withholding.quota).toBeCloseTo(1_970.4, 8);
+    expect(withholding.rate).toBeCloseTo(0.0656, 10);
+    expect(withholding.amount).toBe(1_968);
+  });
+
+  it("deducts 60 % of the state and regional quotas in the annual tax", () => {
+    const { annualTax } = calculateNetSalary({ ...ceuta, region: "melilla" });
+    // (2.463 + 2.463) × 60 % = 2.955,6
+    expect(annualTax?.ceutaMelillaDeduction).toBeCloseTo(2_955.6, 6);
+    expect(annualTax?.total).toBeCloseTo(4_926 - 2_955.6, 6);
+  });
+
+  it("uses a 0,80 % minimum rate on short contracts", () => {
+    const { withholding } = calculateNetSalary({
+      ...ceuta,
+      grossAnnual: 16_500,
+      contractType: "shortTemporary",
+    });
+    expect(withholding.rate).toBe(0.008);
+  });
+
+  it("does not apply the reductions when the work is done elsewhere", () => {
+    const common = calculateNetSalary(single30k).withholding;
+    const result = calculateNetSalary({ ...ceuta, worksInCeutaMelilla: false });
+    expect(result.withholding.rate).toBe(common.rate);
+    expect(result.annualTax?.ceutaMelillaDeduction).toBe(0);
+  });
+
+  it("ignores the flag outside Ceuta and Melilla", () => {
+    const madrid = calculateNetSalary(single30k);
+    expect(madrid.withholding.ceutaMelillaReduction).toBe(0);
+    expect(madrid.annualTax?.ceutaMelillaDeduction).toBe(0);
+  });
+});
+
+describe("La Palma (D.A. 57ª LIRPF)", () => {
+  const laPalma: NetSalaryInput = { ...single30k, region: "canarias", worksInLaPalma: true };
+
+  it("applies the Ceuta and Melilla withholding reduction from 10 September 2026", () => {
+    const { withholding } = calculateNetSalary(laPalma);
+    expect(withholding.quota).toBeCloseTo(1_970.4, 8);
+    expect(withholding.rate).toBeCloseTo(0.0656, 10);
+    expect(withholding.reducedFrom).toBe("2026-09-10");
+  });
+
+  it("deducts 60 % of the state and Canarias quotas", () => {
+    const { annualTax } = calculateNetSalary(laPalma);
+    // Canarias: 1.889,83 + 14 % × (26.050 − 19.422) − 5.606 × 9 % = 2.313,21
+    expect(annualTax?.regionalQuota).toBeCloseTo(2_313.21, 6);
+    // (2.463 + 2.313,21) × 60 % = 2.865,726
+    expect(annualTax?.ceutaMelillaDeduction).toBeCloseTo(2_865.726, 6);
+    expect(annualTax?.total).toBeCloseTo(4_776.21 - 2_865.726, 6);
+  });
+
+  it("does nothing for other residents of Canarias", () => {
+    const common = calculateNetSalary(single30k).withholding;
+    const result = calculateNetSalary({ ...laPalma, worksInLaPalma: false });
+    expect(result.withholding.rate).toBe(common.rate);
+    expect(result.withholding.reducedFrom).toBeNull();
+    expect(result.annualTax?.ceutaMelillaDeduction).toBe(0);
+  });
+
+  it("ignores the flag outside Canarias", () => {
+    const result = calculateNetSalary({ ...single30k, worksInLaPalma: true });
+    expect(result.withholding.ceutaMelillaReduction).toBe(0);
+    expect(result.annualTax?.ceutaMelillaDeduction).toBe(0);
+  });
+});
+
+describe("regularisation after a salary change (art. 87 RIRPF)", () => {
+  // 58.000 -> 59.500 € from March, 12 payments, one child under 3 shared with the other parent.
+  const raise: NetSalaryInput = {
+    ...single30k,
+    grossAnnual: 59_500,
+    payments: 12,
+    children: [{ age: 2, disability: "none", reducedMobility: false, shared: true }],
+    salaryChange: { previousGrossAnnual: 58_000, fromMonth: 3, backdated: true },
+  };
+
+  it("spreads the difference over the rest of the year", () => {
+    const { withholding, regularization: reg } = calculateNetSalary(raise);
+    expect(withholding.rate).toBeCloseTo(0.2352, 10);
+    expect(reg?.previous.rate).toBeCloseTo(0.2323, 10);
+    expect(reg?.paymentsBefore).toBe(2);
+    // PERCIBIDO = 2 × 58.000 / 12; RETENIDO = 9.666,67 × 23,23 % = 2.245,57
+    expect(reg?.paid).toBeCloseTo(9_666.666_667, 5);
+    expect(reg?.withheld).toBe(2_245.57);
+    expect(reg?.yearGross).toBe(59_500);
+    // (13.997,02 − 2.245,57) / 49.833,33 = 23,5815 % -> 23,58 %
+    expect(reg?.year.quota).toBeCloseTo(13_997.02, 1);
+    expect(reg?.rate).toBeCloseTo(0.2358, 10);
+    expect(reg?.limited).toBe(false);
+    expect(reg?.amount).toBeCloseTo(round2(49_833.333_333 * 0.2358 + 2_245.57), 6);
+  });
+
+  it("uses only the new salary from the change when there are no arrears", () => {
+    const { regularization: reg } = calculateNetSalary({
+      ...raise,
+      salaryChange: { previousGrossAnnual: 58_000, fromMonth: 3, backdated: false },
+    });
+    // 2 × 58.000 / 12 + 10 × 59.500 / 12 = 59.250
+    expect(reg?.yearGross).toBeCloseTo(59_250, 6);
+    expect(reg?.remaining).toBeCloseTo(49_583.333_333, 5);
+    expect(reg?.rate).toBeCloseTo(0.2352, 10);
+  });
+
+  it("counts the June extra payment as already paid after June with 14 payments", () => {
+    expect(paymentsBefore(3, 14)).toBe(2);
+    expect(paymentsBefore(6, 14)).toBe(5);
+    expect(paymentsBefore(7, 14)).toBe(7);
+    expect(paymentsBefore(12, 12)).toBe(11);
+  });
+
+  it("does not raise the rate when the base minus the minimum does not grow (art. 87.5)", () => {
+    // Same salary: nothing to regularise, the rate stays.
+    const { regularization: reg } = calculateNetSalary({
+      ...raise,
+      grossAnnual: 58_000,
+    });
+    expect(reg?.rate).toBeCloseTo(reg?.previous.rate ?? 0, 10);
+  });
+
+  it("lowers the rate after a pay cut, never below 0", () => {
+    const { regularization: reg } = calculateNetSalary({
+      ...single30k,
+      grossAnnual: 15_000,
+      salaryChange: { previousGrossAnnual: 60_000, fromMonth: 11, backdated: false },
+    });
+    expect(reg?.rate).toBe(0);
+    expect(reg?.amount).toBe(reg?.withheld);
+  });
+
+  it("gives the net payslip with the regularised rate", () => {
+    const { regularization: reg, socialSecurity } = calculateNetSalary(raise);
+    expect(reg?.netOrdinaryPayment).toBeCloseTo(
+      (59_500 / 12) * (1 - 0.2358) - socialSecurity.total / 12,
+      6,
+    );
+    expect(reg?.netExtraPayment).toBeNull();
+  });
+
+  it("is null without a salary change", () => {
+    expect(calculateNetSalary(single30k).regularization).toBeNull();
   });
 });

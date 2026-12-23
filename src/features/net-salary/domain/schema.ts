@@ -22,6 +22,21 @@ export const ascendantSchema = z.object({
   cohabitants: zNumber((n) => n.int().min(1, "Mínimo 1").max(9, "Máximo 9")),
 });
 
+const salaryChangeSchema = z.discriminatedUnion("enabled", [
+  z.object({ enabled: z.literal(false) }),
+  z.object({
+    enabled: z.literal(true),
+    previousGrossAnnual: zNumber((n) =>
+      n.positive("Introduce el salario anterior").max(1e8, "Importe demasiado alto"),
+    ),
+    fromMonth: z
+      .string()
+      .regex(/^(?:[2-9]|1[0-2])$/, "Elige el mes")
+      .transform(Number),
+    backdated: z.boolean(),
+  }),
+]);
+
 export const netSalaryFormSchema = z
   .object({
     year: zNumber((n) => n.refine((y) => AVAILABLE_YEARS.includes(y), "Año fiscal no disponible")),
@@ -39,6 +54,9 @@ export const netSalaryFormSchema = z
     ascendants: z.array(ascendantSchema).max(6, "Máximo 6 ascendientes"),
     disability,
     reducedMobility: z.boolean(),
+    worksInCeutaMelilla: z.boolean(),
+    worksInLaPalma: z.boolean(),
+    salaryChange: salaryChangeSchema,
   })
   .superRefine((value, ctx) => {
     if (value.familySituation === 1 && value.children.length === 0) {
@@ -72,8 +90,21 @@ export const NET_SALARY_DEFAULTS: NetSalaryForm = {
   ascendants: [],
   disability: "none",
   reducedMobility: false,
+  worksInCeutaMelilla: true,
+  worksInLaPalma: false,
+  salaryChange: { enabled: false },
 };
 
 export function toDomainInput(form: NetSalaryForm): NetSalaryInput {
-  return form;
+  const { salaryChange, ...rest } = form;
+  return {
+    ...rest,
+    salaryChange: salaryChange.enabled
+      ? {
+          previousGrossAnnual: salaryChange.previousGrossAnnual,
+          fromMonth: salaryChange.fromMonth,
+          backdated: salaryChange.backdated,
+        }
+      : null,
+  };
 }

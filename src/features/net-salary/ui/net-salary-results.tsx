@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Card, Notice, SectionTitle, Stat } from "@/components/ui";
 import type { ScaleBreakdown } from "@/lib/money";
-import { formatEur, formatPercent, formatRate } from "@/lib/format";
+import { formatEur, formatIsoDate, formatPercent, formatRate, MONTH_NAMES } from "@/lib/format";
 import type { NetSalaryResult } from "../domain/net-salary";
 import type { PersonalFamilyMinimumBreakdown } from "../domain/personal-family-minimum";
 import type { NetSalaryForm } from "../domain/schema";
@@ -37,6 +37,10 @@ function Row({
       <td className="py-2 pl-3 text-right tabular-nums">{formatEur(value)}</td>
     </tr>
   );
+}
+
+function monthName(month: number): string {
+  return MONTH_NAMES[month - 1] ?? "";
 }
 
 function BreakdownTable({
@@ -200,7 +204,13 @@ export function NetSalaryResults({
         <Stat
           label="Tipo de retención de IRPF"
           value={formatPercent(wh.rate)}
-          detail={wh.exempt ? "Exento de retención por cuantía" : `${formatEur(wh.amount)} al año`}
+          detail={
+            result.regularization
+              ? `Con el sueldo actual todo el año. Desde ${monthName(result.regularization.change.fromMonth)} tu empresa aplica ${formatPercent(result.regularization.rate)}.`
+              : wh.exempt
+                ? "Exento de retención por cuantía"
+                : `${formatEur(wh.amount)} al año`
+          }
         />
         <Stat
           label="Cotizaciones a la Seguridad Social"
@@ -279,19 +289,41 @@ export function NetSalaryDetails({
           <Row sign="=" strong label="Base para calcular el tipo de retención" value={wh.base} />
           <Row label="Mínimo personal y familiar" value={wh.minimum.total} />
           <MinimumRows m={wh.minimum} />
-          <Row strong label="Cuota de retención anual" value={wh.quota} />
+          <Row
+            strong
+            label={
+              wh.quotaOnBase ? (
+                <>
+                  Cuota de retención anual{" "}
+                  <a
+                    href="#ns-quota-breakdown"
+                    className="text-brand-800 text-xs font-medium whitespace-nowrap underline underline-offset-2"
+                  >
+                    ver de dónde sale ↓
+                  </a>
+                </>
+              ) : (
+                "Cuota de retención anual"
+              )
+            }
+            value={wh.quota}
+          />
         </BreakdownTable>
 
         {wh.quotaOnBase && wh.quotaOnMinimum && (
-          <section aria-labelledby="ns-quota-breakdown" className="mt-6 flex flex-col gap-5">
+          <section
+            aria-labelledby="ns-quota-breakdown"
+            className="border-brand-200 bg-brand-50/40 mt-6 flex scroll-mt-4 flex-col gap-5 rounded-r-lg border-l-4 py-4 pr-2 pl-4"
+          >
             <div>
               <h3 id="ns-quota-breakdown" className="font-semibold text-slate-900">
-                Desglose de la cuota de retención anual
+                Desglose de la cuota de retención anual: {formatEur(wh.quota)}
               </h3>
-              <p className="mt-1 text-sm text-slate-600">
-                La escala de retención se aplica a la base y, por separado, al mínimo personal y
-                familiar. La cuota es la diferencia: así el mínimo queda libre de impuesto al tipo
-                del primer tramo.
+              <p className="mt-1 text-sm text-slate-700">
+                Así se obtiene la fila «Cuota de retención anual» de la tabla de arriba. La escala
+                de retención se aplica a la base y, por separado, al mínimo personal y familiar. La
+                cuota es la diferencia: así el mínimo queda libre de impuesto al tipo del primer
+                tramo.
               </p>
             </div>
             <ScaleTable
@@ -312,9 +344,20 @@ export function NetSalaryDetails({
                   <Row sign="=" label="Cuota antes del límite" value={wh.quotaBeforeLimit} />
                   <Row
                     label="Límite: 43 % de lo que el salario supera el límite excluyente de retención"
-                    value={wh.quota}
+                    value={wh.quota + wh.ceutaMelillaReduction}
                   />
                 </>
+              )}
+              {wh.ceutaMelillaReduction > 0 && (
+                <Row
+                  sign="−"
+                  label={
+                    wh.reducedFrom
+                      ? "Reducción del 60 % por vivir y trabajar en La Palma (D.A. 57.ª de la Ley del IRPF)"
+                      : "Reducción del 60 % por trabajar en Ceuta o Melilla (art. 80.2 del Reglamento del IRPF)"
+                  }
+                  value={wh.ceutaMelillaReduction}
+                />
               )}
               <Row sign="=" strong label="Cuota de retención anual" value={wh.quota} />
             </BreakdownTable>
@@ -332,8 +375,18 @@ export function NetSalaryDetails({
             ? "Tu salario no supera el límite a partir del cual hay obligación de retener (art. 81 del Reglamento del IRPF), así que la retención es 0."
             : `Tipo de retención = cuota ÷ salario bruto, truncado a dos decimales: ${formatPercent(wh.rate)}.`}
           {form.contractType === "shortTemporary" &&
-            " En contratos de duración inferior al año el tipo mínimo es del 2 %."}
+            (wh.ceutaMelillaReduction > 0
+              ? " En contratos de duración inferior al año el tipo mínimo es del 0,80 % en Ceuta, Melilla y La Palma."
+              : " En contratos de duración inferior al año el tipo mínimo es del 2 %.")}
         </p>
+        {wh.reducedFrom && (
+          <p className="mt-2 text-sm text-slate-700">
+            En La Palma, este tipo reducido solo se aplica a las nóminas pagadas desde el{" "}
+            {formatIsoDate(wh.reducedFrom)}. Las anteriores llevaron el tipo normal y la empresa
+            regulariza en las siguientes; lo que se haya retenido de más se recupera en la
+            declaración.
+          </p>
+        )}
       </Card>
 
       <Card>
@@ -344,6 +397,17 @@ export function NetSalaryDetails({
               <Row strong label="Base liquidable general" value={tax.taxableBase} />
               <Row label="Cuota íntegra estatal" value={tax.stateQuota} />
               <Row label={`Cuota íntegra autonómica (${regionName})`} value={tax.regionalQuota} />
+              {tax.ceutaMelillaDeduction > 0 && (
+                <Row
+                  sign="−"
+                  label={
+                    form.region === "canarias"
+                      ? "Deducción del 60 % por residencia en la isla de La Palma"
+                      : "Deducción del 60 % por rentas obtenidas en Ceuta o Melilla"
+                  }
+                  value={tax.ceutaMelillaDeduction}
+                />
+              )}
               {tax.lowIncomeDeduction > 0 && (
                 <Row
                   sign="−"
@@ -382,12 +446,87 @@ export function NetSalaryDetails({
           <Notice title={`Todavía no tenemos los datos de ${regionName}`}>
             <p>
               La retención en nómina es igual en todo el territorio común, así que el neto mensual
-              es correcto. La estimación de la declaración depende de la escala autonómica y de
-              momento solo está disponible para la Comunidad de Madrid.
+              es correcto. La estimación de la declaración depende de la escala autonómica, y no
+              tenemos la de {regionName} para este año.
             </p>
           </Notice>
         )}
       </Card>
     </>
+  );
+}
+
+export function RegularizationCard({
+  form,
+  result,
+}: {
+  readonly form: NetSalaryForm;
+  readonly result: NetSalaryResult;
+}) {
+  const reg = result.regularization;
+  if (!reg) return null;
+  const month = monthName(reg.change.fromMonth);
+  const pending = Math.max(0, reg.year.quota - reg.withheld);
+
+  return (
+    <Card>
+      <SectionTitle>Regularización por cambio de sueldo</SectionTitle>
+      <p className="-mt-2 mb-4 text-sm text-slate-700">
+        Cuando el sueldo cambia a mitad de año, la empresa recalcula el tipo de retención (art. 87
+        del Reglamento del IRPF). Lo que faltó o sobró por retener en los meses anteriores se
+        reparte entre las nóminas que quedan hasta diciembre.
+      </p>
+      <dl className="grid gap-3 sm:grid-cols-2">
+        <Stat
+          emphasis
+          label={`Tipo de retención desde ${month}`}
+          value={formatPercent(reg.rate)}
+          detail={`Antes del cambio: ${formatPercent(reg.previous.rate)}`}
+        />
+        <Stat
+          label={
+            form.payments === 14
+              ? `Neto por paga ordinaria desde ${month}`
+              : `Neto mensual desde ${month}`
+          }
+          value={formatEur(reg.netOrdinaryPayment)}
+          detail={
+            reg.netExtraPayment !== null
+              ? `Pagas extra desde entonces: ${formatEur(reg.netExtraPayment)} cada una`
+              : undefined
+          }
+        />
+      </dl>
+      <BreakdownTable caption="Cálculo del tipo de retención regularizado">
+        <Row
+          label={
+            reg.change.backdated
+              ? "Retribución del año con el sueldo nuevo desde enero"
+              : `Retribución del año: lo cobrado hasta ${month} más lo que queda con el sueldo nuevo`
+          }
+          value={reg.yearGross}
+        />
+        <Row strong label="Cuota de retención anual con esa retribución" value={reg.year.quota} />
+        <Row
+          sign="−"
+          label={`Ya retenido en ${reg.paymentsBefore === 1 ? "la paga anterior" : `las ${reg.paymentsBefore} pagas anteriores`} (${formatPercent(reg.previous.rate)} de ${formatEur(reg.paid)})`}
+          value={reg.withheld}
+        />
+        <Row sign="=" strong label="Retención que queda por practicar" value={pending} />
+        <Row label="Retribución que queda por cobrar hasta diciembre" value={reg.remaining} />
+      </BreakdownTable>
+      <p className="mt-3 text-sm text-slate-700">
+        Tipo regularizado = retención pendiente ÷ retribución por cobrar, truncado a dos decimales:{" "}
+        {formatPercent(reg.rawRate)}.
+        {reg.limited &&
+          ` Se aplica ${formatPercent(reg.rate)} por los límites del algoritmo de la AEAT (máximo del 47 %, mínimo en contratos de menos de un año y art. 87.5 del Reglamento del IRPF, que impide que la retención crezca más que la base).`}{" "}
+        Al acabar el año se habrán retenido {formatEur(reg.amount)} en total.
+      </p>
+      <p className="mt-2 text-xs text-slate-600">
+        Supone que tus datos personales y familiares no han cambiado y que las nóminas anteriores se
+        retuvieron con el tipo de tu sueldo antiguo. Con 14 pagas, las extras se cobran en junio y
+        diciembre.
+      </p>
+    </Card>
   );
 }

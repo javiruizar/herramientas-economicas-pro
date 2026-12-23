@@ -12,6 +12,7 @@ import {
   YAxis,
 } from "recharts";
 import { formatEur, formatEurCompact } from "@/lib/format";
+import { describeTerm } from "@/lib/term";
 import type { YearRow } from "../domain/compound-interest";
 
 export function CompoundInterestChart({
@@ -22,7 +23,8 @@ export function CompoundInterestChart({
   readonly showReal: boolean;
 }) {
   const data = rows.map((r) => ({
-    year: r.year,
+    // Position on the axis in years, so a partial last year (e.g. 18 months -> 1,5) is placed right.
+    year: r.months / 12,
     balance: r.balance,
     contributed: r.contributed,
     real: r.realBalance,
@@ -35,6 +37,9 @@ export function CompoundInterestChart({
           <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
           <XAxis
             dataKey="year"
+            type="number"
+            domain={[0, "dataMax"]}
+            allowDecimals={false}
             tickLine={false}
             stroke="#64748b"
             fontSize={12}
@@ -55,7 +60,10 @@ export function CompoundInterestChart({
           />
           <Tooltip
             formatter={(value) => formatEur(Number(value))}
-            labelFormatter={(label) => `Año ${label}`}
+            labelFormatter={(label) => {
+              const months = Math.round(Number(label) * 12);
+              return months === 0 ? "Inicio" : describeTerm(months);
+            }}
             contentStyle={{ borderRadius: 8, borderColor: "#cbd5e1" }}
           />
           <Legend wrapperStyle={{ fontSize: 13 }} />

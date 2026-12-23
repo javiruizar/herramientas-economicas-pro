@@ -6,18 +6,16 @@ import { NumberField, RadioGroup, type Option } from "@/components/form/fields";
 import { ShareButton } from "@/components/share-button";
 import { Card, Notice, SectionTitle, Stat } from "@/components/ui";
 import { formatEur, formatPercent } from "@/lib/format";
-import { parseLocaleNumber, toInputString } from "@/lib/number-input";
+import { toInputString } from "@/lib/number-input";
+import { convertTerm, describeTerm, termInMonths, type TermUnit } from "@/lib/term";
 import { readParams, useSyncQueryString, type RawValues } from "@/lib/url-state";
 import { fieldErrors } from "@/lib/validation";
 import { calculateMortgage, effortRatio, type RateType } from "../domain/mortgage";
 import {
-  describeTerm,
   MAX_TERM_MONTHS,
   MORTGAGE_DEFAULTS,
   mortgageFormSchema,
-  termInMonths,
   toDomainInput,
-  type TermUnit,
 } from "../domain/schema";
 import { MortgageChart } from "./mortgage-chart";
 
@@ -47,18 +45,6 @@ export function readMortgageParams(params: URLSearchParams): RawValues {
     return { ...values, term: legacyYears, termUnit: "years" };
   }
   return values;
-}
-
-/**
- * Converts the typed term when the unit changes so the loan stays the same: 30 años -> 360 meses.
- * From months to years it rounds to whole years (306 meses -> 26 años), shown in the field hint.
- */
-export function convertTerm(raw: RawValues, unit: TermUnit): RawValues {
-  if (raw.termUnit === unit) return raw;
-  const value = parseLocaleNumber(raw.term ?? "");
-  if (!Number.isInteger(value) || value <= 0) return { ...raw, termUnit: unit };
-  const converted = unit === "months" ? value * 12 : Math.max(1, Math.round(value / 12));
-  return { ...raw, termUnit: unit, term: String(converted) };
 }
 
 export function MortgageCalculatorFromUrl() {

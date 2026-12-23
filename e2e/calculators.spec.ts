@@ -35,8 +35,28 @@ test.describe("compound interest", () => {
     await page.goto("/interes-compuesto");
     const years = page.getByLabel("Plazo");
     await years.fill("0");
-    await expect(page.getByText("Mínimo 1 año")).toBeVisible();
+    await expect(page.getByText("Debe ser al menos 1")).toBeVisible();
     await expect(years).toHaveAttribute("aria-invalid", "true");
+  });
+
+  test("accepts the term in months (also from links using the old `years` parameter)", async ({
+    page,
+  }) => {
+    await page.goto(
+      "/interes-compuesto?initialCapital=1000&contribution=0&annualRatePct=5&years=10&inflationPct=0",
+    );
+    await expect(page.getByText(/1\.628,89\s€/).first()).toBeVisible();
+
+    const term = page.getByLabel("Plazo");
+    await page.getByText("Meses", { exact: true }).click();
+    await expect(term).toHaveValue("120");
+    await term.fill("18");
+    // 1.000 × 1,05^1,5 = 1.075,93 €
+    await expect(page.getByText(/1\.075,93\s€/).first()).toBeVisible();
+    await expect(page.getByText("Capital final a 1 año y 6 meses")).toBeVisible();
+    await expect(page.getByRole("rowheader", { name: "2 (6 meses)" })).toBeVisible();
+    await expect(page).toHaveURL(/termUnit=months/);
+    await expect(page).toHaveURL(/term=18/);
   });
 });
 
@@ -95,6 +115,38 @@ test.describe("net salary", () => {
     );
   });
 
+  test("links the annual quota to its breakdown", async ({ page }) => {
+    await page.goto("/sueldo-neto");
+    await page.getByLabel("Salario bruto anual").fill("30000");
+    await page.getByRole("link", { name: /ver de dónde sale/ }).click();
+    await expect(page).toHaveURL(/#ns-quota-breakdown$/);
+    await expect(
+      page.getByRole("heading", { name: "Desglose de la cuota de retención anual: 4.926,00 €" }),
+    ).toBeInViewport();
+  });
+
+  test("regularises the rate after a salary change", async ({ page }) => {
+    await page.goto("/sueldo-neto");
+    await page.getByLabel("Salario bruto anual").fill("59500");
+    await page.getByRole("radio", { name: /12 pagas/ }).check({ force: true });
+    await page.getByRole("button", { name: /añadir hijo/i }).click();
+    const child = page.getByRole("group", { name: "Hijo o descendiente 1" });
+    await child.getByLabel("Edad a 31 de diciembre").fill("2");
+    await child.getByLabel(/compart/i).check();
+    await expect(page.getByLabel("Salario bruto anual anterior")).toHaveCount(0);
+    await page.getByLabel("Mi sueldo ha cambiado este año").check();
+    await page.getByLabel("Salario bruto anual anterior").fill("58000");
+    await expect(page.locator("p", { hasText: "Elige el mes" })).toBeVisible();
+    await page.getByLabel("Mes de la primera nómina con el sueldo nuevo").selectOption("3");
+    await page.getByRole("radio", { name: /Desde enero/ }).check({ force: true });
+    await expect(page).toHaveURL(/reg=1&old=58000&from=3&back=1/);
+    const card = page.getByRole("heading", { name: "Regularización por cambio de sueldo" });
+    await expect(card).toBeVisible();
+    await expect(page.getByText("Tipo de retención desde marzo")).toBeVisible();
+    await expect(page.getByText("23,58 %").first()).toBeVisible();
+    await expect(page.getByText("Antes del cambio: 23,23 %")).toBeVisible();
+  });
+
   test("adds and removes children", async ({ page }) => {
     await page.goto("/sueldo-neto");
     await page.getByRole("button", { name: /añadir hijo/i }).click();
@@ -113,9 +165,51 @@ test.describe("net salary", () => {
     await expect(option).toBeDisabled();
   });
 
-  test("regions without data only compute the withholding", async ({ page }) => {
+  test("estimates the tax return with the regional scale", async ({ page }) => {
     await page.goto("/sueldo-neto");
-    await page.getByRole("combobox", { name: "Comunidad autónoma" }).selectOption("galicia");
-    await expect(page.getByText(/todavía no tenemos los datos de galicia/i)).toBeVisible();
+    await page.getByLabel("Salario bruto anual").fill("30000");
+    await page.getByRole("combobox", { name: "Comunidad autónoma" }).selectOption("cataluna");
+    // Same withholding everywhere; Cataluña: 2.463 (state) + 2.495,75 (regional) - 4.926
+    await expect(page.getByText("16,42 %").first()).toBeVisible();
+    await expect(page.getByText("a pagar 32,75 €")).toBeVisible();
+  });
+
+  test("applies the 60 % reduction in Ceuta", async ({ page }) => {
+    await page.goto("/sueldo-neto");
+    await page.getByLabel("Salario bruto anual").fill("30000");
+    await page.getByRole("combobox", { name: "Comunidad autónoma" }).selectOption("ceuta");
+    await expect(page.getByLabel("Trabajo en Ceuta")).toBeChecked();
+    // Withholding 4.926 × 0,40 -> 6,56 %; net = 30.000 - 1.950 - 1.968
+    await expect(page.getByText("6,56 %").first()).toBeVisible();
+    await expect(page.getByText(/26\.082,00\s€/).first()).toBeVisible();
+    await page.getByLabel("Trabajo en Ceuta").uncheck();
+    await expect(page).toHaveURL(/cm=0/);
+    await expect(page.getByText("16,42 %").first()).toBeVisible();
+  });
+
+  test("applies the 60 % reduction in La Palma", async ({ page }) => {
+    await page.goto("/sueldo-neto");
+    await page.getByLabel("Salario bruto anual").fill("30000");
+    await page.getByRole("combobox", { name: "Comunidad autónoma" }).selectOption("canarias");
+    const laPalma = page.getByLabel("Vivo y trabajo en la isla de La Palma");
+    await expect(laPalma).not.toBeChecked();
+    await expect(page.getByText("16,42 %").first()).toBeVisible();
+    await laPalma.check();
+    await expect(page).toHaveURL(/lp=1/);
+    await expect(page.getByText("6,56 %").first()).toBeVisible();
+    await expect(page.getByText(/desde el 10 de septiembre de 2026/)).toBeVisible();
+  });
+});
+
+test.describe("about", () => {
+  test("explains why the site exists, linked from the footer", async ({ page }) => {
+    await page.goto("/");
+    await page
+      .getByRole("contentinfo")
+      .getByRole("link", { name: "Por qué existe esta web" })
+      .click();
+    await expect(page).toHaveURL(/\/por-que-existe-esta-web$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Por qué existe esta web");
+    await expect(page.getByText(/totalmente gratuita/)).toBeVisible();
   });
 });

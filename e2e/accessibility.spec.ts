@@ -6,6 +6,8 @@ const PAGES = [
   "/interes-compuesto",
   "/hipoteca",
   "/sueldo-neto",
+  "/sueldo-neto?grossAnnual=59500&payments=12&c=2-n-0-1&reg=1&old=58000&from=3&back=1",
+  "/por-que-existe-esta-web",
   "/metodologia",
   "/aviso-legal",
   "/no-existe",

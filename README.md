@@ -4,7 +4,7 @@ Web con calculadoras financieras gratuitas, sin registro y sin backend: todos lo
 
 - **Interés compuesto**: aportaciones mensuales o anuales (al inicio o al final del periodo), frecuencia de capitalización, comisiones, inflación, tabla año a año y gráfico.
 - **Hipoteca**: cuota con amortización francesa para tipo fijo, variable o mixto, intereses totales, cuadro de amortización, porcentaje financiado y tasa de esfuerzo.
-- **Sueldo neto 2026** (territorio común): cotizaciones a la Seguridad Social, retención de IRPF según el algoritmo oficial de la AEAT, y estimación de la declaración de la renta (escala estatal + Comunidad de Madrid).
+- **Sueldo neto 2026** (territorio común): cotizaciones a la Seguridad Social, retención de IRPF según el algoritmo oficial de la AEAT, y estimación de la declaración de la renta (escala estatal + escala y mínimos de cada comunidad de régimen común, Ceuta, Melilla y La Palma).
 
 Cada simulación se guarda en la URL para poder compartirla.
 
@@ -44,7 +44,7 @@ docs/                           # especificación y decisiones de arquitectura (
 
 ## Parámetros fiscales
 
-No hay valores normativos en el código de cálculo: están en `src/features/net-salary/domain/params/`, versionados por año y comunidad autónoma, con la fuente oficial (BOE, AEAT, BOCM) y el artículo citados junto a cada valor. Un test comprueba que las escalas copiadas sean coherentes.
+No hay valores normativos en el código de cálculo: están en `src/features/net-salary/domain/params/`, versionados por año y comunidad autónoma, con la fuente oficial (BOE, AEAT, Ministerio de Hacienda, boletines autonómicos) y el artículo citados junto a cada valor. Un test comprueba que las escalas copiadas sean coherentes.
 
 **Añadir una comunidad autónoma**: crear `params/<año>/regions/<comunidad>.ts` con su escala y mínimos (citando la fuente) y registrarla en `REGIONAL` dentro de `params/index.ts`.
 

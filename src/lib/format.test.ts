@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatEur, formatPercent, formatRate } from "./format";
+import { formatEur, formatIsoDate, formatPercent, formatRate } from "./format";
 
 describe("format", () => {
   it("always groups thousands so table columns stay consistent", () => {
@@ -14,5 +14,11 @@ describe("format", () => {
 
   it("formats percentages with two decimals", () => {
     expect(formatPercent(0.1642).replace(/\s/g, " ")).toBe("16,42 %");
+  });
+});
+
+describe("formatIsoDate", () => {
+  it("writes the date in Spanish words", () => {
+    expect(formatIsoDate("2026-09-10")).toBe("10 de septiembre de 2026");
   });
 });

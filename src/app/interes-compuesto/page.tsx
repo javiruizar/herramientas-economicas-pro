@@ -36,25 +36,29 @@ export default function CompoundInterestPage() {
             generar intereses en los periodos siguientes. Sin aportaciones, el capital final es{" "}
             <strong>C × (1 + r/m)^(m × n)</strong>, donde <em>C</em> es el capital inicial,{" "}
             <em>r</em> la rentabilidad nominal anual, <em>m</em> el número de capitalizaciones al
-            año y <em>n</em> el número de años.
+            año y <em>n</em> el plazo en años (18 meses son 1,5 años).
           </p>
           <ul>
             <li>
               <strong>Aportaciones:</strong> se suman cada mes o cada año, al inicio del periodo
-              (empiezan a rentar ese mismo periodo) o al final.
+              (empiezan a rentar ese mismo periodo) o al final. Si el plazo acaba a mitad de un año,
+              ese último año solo incluye la aportación anual hecha al inicio.
             </li>
             <li>
               <strong>Capitalización:</strong> cuanto más frecuente, mayor es la rentabilidad
-              efectiva (TAE). Si aportas más a menudo de lo que se capitaliza, se usa el tipo
-              equivalente del periodo de aportación.
+              efectiva (TAE). La simulación avanza mes a mes con el tipo mensual equivalente, de
+              modo que la TAE es siempre la de la capitalización elegida.
             </li>
             <li>
               <strong>Comisiones:</strong> se descuentan cada periodo como un porcentaje anual sobre
               el saldo, igual que las comisiones de gestión de un fondo.
             </li>
             <li>
-              <strong>Inflación:</strong> el «capital en euros de hoy» divide el capital de cada año
-              entre (1 + inflación)^año para mostrar su poder adquisitivo actual.
+              <strong>Inflación:</strong> el «capital en euros de hoy» divide el capital entre (1 +
+              inflación)^años transcurridos para mostrar su poder adquisitivo actual. Si la TAE es
+              igual a la inflación, el capital inicial conserva su valor, pero cada aportación solo
+              conserva el valor que tenía cuando la hiciste: 100 € aportados dentro de diez años
+              valen hoy menos de 100 €.
             </li>
           </ul>
           <p>
