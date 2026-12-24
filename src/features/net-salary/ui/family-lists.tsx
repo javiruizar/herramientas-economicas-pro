@@ -63,10 +63,10 @@ export function ChildrenList({
             </div>
             <div className="mt-3 flex flex-col gap-2">
               <CheckboxField
-                label="Compartido con el otro progenitor"
-                hint="Si los dos progenitores aplican el mínimo, se computa por mitad."
-                checked={child.shared}
-                onChange={(shared) => update({ shared })}
+                label="Lo tengo a mi cargo en exclusiva (mínimo por entero)"
+                hint="Márcala solo si convive únicamente contigo, por ejemplo porque tienes la guarda y custodia exclusiva. Si vive con los dos progenitores, el mínimo se reparte a partes iguales entre ambos."
+                checked={!child.shared}
+                onChange={(exclusive) => update({ shared: !exclusive })}
               />
               {child.disability === "33to65" && (
                 <CheckboxField

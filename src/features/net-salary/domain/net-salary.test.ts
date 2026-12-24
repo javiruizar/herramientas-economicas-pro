@@ -467,12 +467,34 @@ describe("regularisation after a salary change (art. 87 RIRPF)", () => {
   });
 
   it("gives the net payslip with the regularised rate", () => {
-    const { regularization: reg, socialSecurity } = calculateNetSalary(raise);
-    expect(reg?.netOrdinaryPayment).toBeCloseTo(
-      (59_500 / 12) * (1 - 0.2358) - socialSecurity.total / 12,
+    const r = calculateNetSalary(raise);
+    expect(r.rate).toBeCloseTo(0.2358, 10);
+    expect(r.netOrdinaryPayment).toBeCloseTo(
+      (59_500 / 12) * (1 - 0.2358) - r.socialSecurity.total / 12,
       6,
     );
-    expect(reg?.netExtraPayment).toBeNull();
+    expect(r.netExtraPayment).toBeNull();
+  });
+
+  it("describes the real year: gross received, its contributions and the regularised withholding", () => {
+    const r = calculateNetSalary({
+      ...raise,
+      salaryChange: { previousGrossAnnual: 58_000, fromMonth: 3, backdated: false },
+    });
+    const reg = r.regularization;
+    expect(r.grossYear).toBeCloseTo(59_250, 6);
+    expect(r.socialSecurity.total).toBeCloseTo(59_250 * 0.065, 6);
+    expect(r.withholding.quota).toBeCloseTo(13_910.54, 1);
+    expect(r.rate).toBe(reg?.rate);
+    expect(r.withheldYear).toBe(reg?.amount);
+    expect(r.withheldYear).toBeCloseTo(13_907.57, 2);
+    expect(r.netAnnual).toBeCloseTo(59_250 - 59_250 * 0.065 - 13_907.57, 6);
+    expect(r.taxReturnBalance).toBeCloseTo((r.annualTax?.total ?? 0) - 13_907.57, 6);
+    // The payslip from the change uses the new salary and its contributions.
+    expect(r.netOrdinaryPayment).toBeCloseTo(
+      (59_500 / 12) * (1 - (reg?.rate ?? 0)) - (59_500 * 0.065) / 12,
+      6,
+    );
   });
 
   it("is null without a salary change", () => {

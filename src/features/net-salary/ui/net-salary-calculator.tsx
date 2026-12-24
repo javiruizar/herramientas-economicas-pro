@@ -285,7 +285,7 @@ export function NetSalaryCalculator({
           </div>
         </Card>
 
-        {result && form && <RegularizationCard form={form} result={result} />}
+        {result && <RegularizationCard result={result} />}
 
         {result && form && (
           <NetSalaryDetails form={form} result={result} regionName={region?.name ?? raw.region} />

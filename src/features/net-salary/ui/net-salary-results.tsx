@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Card, Notice, SectionTitle, Stat } from "@/components/ui";
 import type { ScaleBreakdown } from "@/lib/money";
 import { formatEur, formatIsoDate, formatPercent, formatRate, MONTH_NAMES } from "@/lib/format";
@@ -178,38 +178,82 @@ export function NetSalaryResults({
   readonly form: NetSalaryForm;
   readonly result: NetSalaryResult;
 }) {
-  const { socialSecurity: ss, withholding: wh } = result;
-  const gross = form.grossAnnual;
+  const { socialSecurity: ss, withholding: wh, regularization: reg } = result;
+  const gross = result.grossYear;
+  const [period, setPeriod] = useState<"before" | "after">("after");
+  const before =
+    reg && result.previousPayment && period === "before" ? result.previousPayment : null;
+  const payment = before ?? result;
+  const month = reg ? monthName(reg.change.fromMonth) : "";
 
   return (
     <>
+      {reg && (
+        <div
+          role="group"
+          aria-label="Nómina que se muestra"
+          className="mb-4 inline-flex rounded-lg border border-slate-300 p-1"
+        >
+          {(
+            [
+              ["before", "Antes del cambio de sueldo"],
+              ["after", "Después del cambio de sueldo"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={period === value}
+              onClick={() => setPeriod(value)}
+              className={`rounded-md px-3 py-1.5 text-sm font-medium ${
+                period === value ? "bg-brand-700 text-white" : "text-slate-700 hover:bg-slate-100"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <dl className="grid gap-3 sm:grid-cols-2">
         <Stat
           emphasis
           label={
             form.payments === 14 ? "Neto por paga ordinaria (12 al año)" : "Neto mensual (12 pagas)"
           }
-          value={formatEur(result.netOrdinaryPayment)}
+          value={formatEur(payment.netOrdinaryPayment)}
           detail={
-            result.netExtraPayment !== null
-              ? `Pagas extra (2): ${formatEur(result.netExtraPayment)} cada una`
-              : undefined
+            [
+              reg &&
+                (before
+                  ? `Con el sueldo anterior (${formatEur(reg.change.previousGrossAnnual)} brutos al año)`
+                  : `Desde ${month}, con el sueldo nuevo`),
+              payment.netExtraPayment !== null &&
+                `Pagas extra (2): ${formatEur(payment.netExtraPayment)} cada una`,
+            ]
+              .filter(Boolean)
+              .join(". ") || undefined
           }
         />
         <Stat
           label="Neto anual"
           value={formatEur(result.netAnnual)}
-          detail={`De ${formatEur(gross)} brutos`}
+          detail={
+            reg && gross !== form.grossAnnual
+              ? `De ${formatEur(gross)} brutos cobrados este año`
+              : `De ${formatEur(gross)} brutos`
+          }
         />
         <Stat
           label="Tipo de retención de IRPF"
-          value={formatPercent(wh.rate)}
+          value={formatPercent(payment.rate)}
           detail={
-            result.regularization
-              ? `Con el sueldo actual todo el año. Desde ${monthName(result.regularization.change.fromMonth)} tu empresa aplica ${formatPercent(result.regularization.rate)}.`
+            reg
+              ? before
+                ? `Antes del cambio, con el sueldo anterior`
+                : `Desde ${month}, regularizado. ${formatEur(result.withheldYear)} en el año.`
               : wh.exempt
                 ? "Exento de retención por cuantía"
-                : `${formatEur(wh.amount)} al año`
+                : `${formatEur(result.withheldYear)} al año`
           }
         />
         <Stat
@@ -218,7 +262,7 @@ export function NetSalaryResults({
           detail={`${formatEur(ss.total / 12)} al mes`}
         />
       </dl>
-      <SplitBar gross={gross} net={result.netAnnual} ss={ss.total} irpf={wh.amount} />
+      <SplitBar gross={gross} net={result.netAnnual} ss={ss.total} irpf={result.withheldYear} />
     </>
   );
 }
@@ -232,7 +276,7 @@ export function NetSalaryDetails({
   readonly result: NetSalaryResult;
   readonly regionName: string;
 }) {
-  const { socialSecurity: ss, withholding: wh, annualTax: tax } = result;
+  const { socialSecurity: ss, withholding: wh, annualTax: tax, regularization: reg } = result;
   const unemploymentRate = form.contractType === "indefinite" ? "1,55 %" : "1,60 %";
 
   return (
@@ -240,7 +284,11 @@ export function NetSalaryDetails({
       <Card>
         <SectionTitle>De bruto a neto</SectionTitle>
         <BreakdownTable caption="Desglose de bruto a neto anual">
-          <Row strong label="Salario bruto anual" value={form.grossAnnual} />
+          <Row
+            strong
+            label={reg ? "Salario bruto cobrado este año" : "Salario bruto anual"}
+            value={result.grossYear}
+          />
           <Row sign="−" sub label="Contingencias comunes (4,70 %)" value={ss.commonContingencies} />
           <Row sign="−" sub label={`Desempleo (${unemploymentRate})`} value={ss.unemployment} />
           <Row sign="−" sub label="Formación profesional (0,10 %)" value={ss.vocationalTraining} />
@@ -254,12 +302,20 @@ export function NetSalaryDetails({
             <Row sign="−" sub label="Cotización adicional de solidaridad" value={ss.solidarity} />
           )}
           <Row sign="−" label="Total cotizaciones a la Seguridad Social" value={ss.total} />
-          <Row sign="−" label={`Retención de IRPF (${formatPercent(wh.rate)})`} value={wh.amount} />
+          <Row
+            sign="−"
+            label={
+              reg
+                ? "Retención de IRPF del año (con la regularización)"
+                : `Retención de IRPF (${formatPercent(wh.rate)})`
+            }
+            value={result.withheldYear}
+          />
           <Row sign="=" strong label="Salario neto anual" value={result.netAnnual} />
         </BreakdownTable>
         <p className="mt-3 text-xs text-slate-600">
           Base de cotización mensual: {formatEur(ss.monthlyBase)}
-          {ss.monthlyBase < form.grossAnnual / 12
+          {ss.monthlyBase < result.grossYear / 12
             ? " (limitada a la base máxima de 2026)"
             : " (salario anual / 12, pagas extra prorrateadas)"}
           . Coste aproximado para la empresa: {formatEur(result.employerCost)} al año (sin la
@@ -269,6 +325,13 @@ export function NetSalaryDetails({
 
       <Card>
         <SectionTitle>Cómo se calcula la retención de IRPF</SectionTitle>
+        {reg && (
+          <p className="mb-3 text-sm text-slate-700">
+            Como tu sueldo cambió este año, la cuota se calcula con lo que cobrarás en todo el año (
+            {formatEur(result.grossYear)}). Es la «Cuota de retención anual con esa retribución» de
+            la regularización.
+          </p>
+        )}
         <BreakdownTable caption="Cálculo del tipo de retención">
           <Row label="Rendimiento neto (bruto − cotizaciones)" value={wh.earned.netIncome} />
           <Row sign="−" sub label="Otros gastos deducibles" value={wh.earned.otherExpenses} />
@@ -371,9 +434,11 @@ export function NetSalaryDetails({
           </section>
         )}
         <p className="mt-3 text-sm text-slate-700">
-          {wh.exempt
-            ? "Tu salario no supera el límite a partir del cual hay obligación de retener (art. 81 del Reglamento del IRPF), así que la retención es 0."
-            : `Tipo de retención = cuota ÷ salario bruto, truncado a dos decimales: ${formatPercent(wh.rate)}.`}
+          {reg
+            ? `Como tu sueldo cambió, el tipo no es cuota ÷ salario bruto: a la cuota se le resta lo ya retenido y el resto se reparte entre las nóminas que quedan. Desde ${monthName(reg.change.fromMonth)} se aplica ${formatPercent(reg.rate)} (ver «Regularización por cambio de sueldo»).`
+            : wh.exempt
+              ? "Tu salario no supera el límite a partir del cual hay obligación de retener (art. 81 del Reglamento del IRPF), así que la retención es 0."
+              : `Tipo de retención = cuota ÷ salario bruto, truncado a dos decimales: ${formatPercent(wh.rate)}.`}
           {form.contractType === "shortTemporary" &&
             (wh.ceutaMelillaReduction > 0
               ? " En contratos de duración inferior al año el tipo mínimo es del 0,80 % en Ceuta, Melilla y La Palma."
@@ -416,7 +481,7 @@ export function NetSalaryDetails({
                 />
               )}
               <Row sign="=" strong label="Cuota líquida estimada" value={tax.total} />
-              <Row sign="−" label="Retenciones practicadas en nómina" value={wh.amount} />
+              <Row sign="−" label="Retenciones practicadas en nómina" value={result.withheldYear} />
             </BreakdownTable>
             <p
               className="mt-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-800"
@@ -456,13 +521,7 @@ export function NetSalaryDetails({
   );
 }
 
-export function RegularizationCard({
-  form,
-  result,
-}: {
-  readonly form: NetSalaryForm;
-  readonly result: NetSalaryResult;
-}) {
+export function RegularizationCard({ result }: { readonly result: NetSalaryResult }) {
   const reg = result.regularization;
   if (!reg) return null;
   const month = monthName(reg.change.fromMonth);
@@ -476,27 +535,6 @@ export function RegularizationCard({
         del Reglamento del IRPF). Lo que faltó o sobró por retener en los meses anteriores se
         reparte entre las nóminas que quedan hasta diciembre.
       </p>
-      <dl className="grid gap-3 sm:grid-cols-2">
-        <Stat
-          emphasis
-          label={`Tipo de retención desde ${month}`}
-          value={formatPercent(reg.rate)}
-          detail={`Antes del cambio: ${formatPercent(reg.previous.rate)}`}
-        />
-        <Stat
-          label={
-            form.payments === 14
-              ? `Neto por paga ordinaria desde ${month}`
-              : `Neto mensual desde ${month}`
-          }
-          value={formatEur(reg.netOrdinaryPayment)}
-          detail={
-            reg.netExtraPayment !== null
-              ? `Pagas extra desde entonces: ${formatEur(reg.netExtraPayment)} cada una`
-              : undefined
-          }
-        />
-      </dl>
       <BreakdownTable caption="Cálculo del tipo de retención regularizado">
         <Row
           label={

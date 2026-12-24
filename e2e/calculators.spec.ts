@@ -132,7 +132,8 @@ test.describe("net salary", () => {
     await page.getByRole("button", { name: /añadir hijo/i }).click();
     const child = page.getByRole("group", { name: "Hijo o descendiente 1" });
     await child.getByLabel("Edad a 31 de diciembre").fill("2");
-    await child.getByLabel(/compart/i).check();
+    // Shared with the other parent by default.
+    await expect(child.getByLabel(/en exclusiva/i)).not.toBeChecked();
     await expect(page.getByLabel("Salario bruto anual anterior")).toHaveCount(0);
     await page.getByLabel("Mi sueldo ha cambiado este año").check();
     await page.getByLabel("Salario bruto anual anterior").fill("58000");
@@ -142,9 +143,14 @@ test.describe("net salary", () => {
     await expect(page).toHaveURL(/reg=1&old=58000&from=3&back=1/);
     const card = page.getByRole("heading", { name: "Regularización por cambio de sueldo" });
     await expect(card).toBeVisible();
-    await expect(page.getByText("Tipo de retención desde marzo")).toBeVisible();
+    // The summary shows the payslip after the change, with the regularised rate, by default.
+    const after = page.getByRole("button", { name: "Después del cambio de sueldo" });
+    await expect(after).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText(/Desde marzo, regularizado/)).toBeVisible();
     await expect(page.getByText("23,58 %").first()).toBeVisible();
-    await expect(page.getByText("Antes del cambio: 23,23 %")).toBeVisible();
+    await page.getByRole("button", { name: "Antes del cambio de sueldo" }).click();
+    await expect(page.getByText("Antes del cambio, con el sueldo anterior")).toBeVisible();
+    await expect(page.getByText("23,23 %").first()).toBeVisible();
   });
 
   test("adds and removes children", async ({ page }) => {
@@ -152,6 +158,8 @@ test.describe("net salary", () => {
     await page.getByRole("button", { name: /añadir hijo/i }).click();
     const child = page.getByRole("group", { name: "Hijo o descendiente 1" });
     await child.getByLabel("Edad a 31 de diciembre").fill("4");
+    await expect(page).toHaveURL(/c=4-n-0-1/);
+    await child.getByLabel(/en exclusiva/i).check();
     await expect(page).toHaveURL(/c=4-n-0-0/);
     await page.getByRole("button", { name: "Quitar hijo 1" }).click();
     await expect(child).toHaveCount(0);

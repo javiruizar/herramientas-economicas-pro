@@ -49,11 +49,12 @@ export interface RawNetSalary {
   readonly ascendants: readonly RawAscendant[];
 }
 
+/** A new child is shared by default: living with both parents splits the minimum (art. 61 LIRPF). */
 export const NEW_CHILD: RawChild = {
   age: "",
   disability: "none",
   reducedMobility: false,
-  shared: false,
+  shared: true,
 };
 export const NEW_ASCENDANT: RawAscendant = {
   age: "",

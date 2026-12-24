@@ -19,7 +19,7 @@ Web con herramientas financieras: home y tres calculadoras. Interfaz en español
 
 ### Calculadora de sueldo neto (España, territorio común)
 
-- **Entradas**: salario bruto anual, número de pagas (12 o 14), comunidad autónoma, año fiscal, edad, tipo de contrato, situación familiar, hijos (edad, discapacidad, cómputo por mitad), ascendientes a cargo (edad, discapacidad, convivencia) y discapacidad del trabajador.
+- **Entradas**: salario bruto anual, número de pagas (12 o 14), comunidad autónoma, año fiscal, edad, tipo de contrato, situación familiar, hijos (edad, discapacidad y si el mínimo se computa por entero; por defecto, por mitad entre ambos progenitores), ascendientes a cargo (edad, discapacidad, convivencia) y discapacidad del trabajador.
 - **Salidas**: desglose de cotizaciones a la Seguridad Social, base para el tipo de retención, mínimo personal y familiar, tipo de retención de IRPF, neto anual, neto por paga, estimación de la cuota anual y resultado de la declaración, coste para la empresa.
 - **Parámetros fiscales**: en datos versionados por año y comunidad, con la fuente oficial citada junto a cada valor. Nunca se inventan.
 - **Retención vs cuota**: se calculan las dos (ver ADR 0005).
