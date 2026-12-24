@@ -3,7 +3,7 @@
 Web con calculadoras financieras gratuitas, sin registro y sin backend: todos los cálculos se hacen en el navegador.
 
 - **Interés compuesto**: aportaciones mensuales o anuales (al inicio o al final del periodo), frecuencia de capitalización, comisiones, inflación, tabla año a año y gráfico.
-- **Hipoteca**: cuota con amortización francesa para tipo fijo, variable o mixto, intereses totales, cuadro de amortización, porcentaje financiado y tasa de esfuerzo.
+- **Hipoteca**: cuota con amortización francesa para tipo fijo, variable o mixto (Euríbor constante o revisado cada 6 o 12 meses), intereses totales, amortizaciones anticipadas (reduciendo plazo o cuota), y cuadro de amortización anual y mensual.
 - **Sueldo neto 2026** (territorio común): cotizaciones a la Seguridad Social, retención de IRPF según el algoritmo oficial de la AEAT, y estimación de la declaración de la renta (escala estatal + escala y mínimos de cada comunidad de régimen común, Ceuta, Melilla y La Palma).
 
 Cada simulación se guarda en la URL para poder compartirla.

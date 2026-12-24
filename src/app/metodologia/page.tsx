@@ -65,8 +65,15 @@ export default function MethodologyPage() {
         <ul>
           <li>Sistema de amortización francés con cuotas mensuales.</li>
           <li>
-            En hipotecas variables y mixtas el Euríbor se supone constante; la cuota se recalcula al
-            cambiar de tramo.
+            En hipotecas variables y mixtas el Euríbor puede ser constante o revisarse cada 6 o 12
+            meses desde el inicio del tramo variable, con el valor que estimes para cada revisión
+            (si no indicas ninguno, se mantiene el anterior). La cuota se recalcula al cambiar de
+            tramo y en cada revisión, con el capital pendiente y el plazo restante.
+          </li>
+          <li>
+            Amortizaciones anticipadas parciales: se aplican después de la cuota del mes indicado.
+            Si reducen plazo, se mantiene la cuota y se recalcula el número de cuotas (la última
+            puede ser menor); si reducen cuota, se mantiene el plazo y se recalcula la cuota.
           </li>
           <li>No se incluyen comisiones, seguros, impuestos ni gastos de compraventa.</li>
         </ul>

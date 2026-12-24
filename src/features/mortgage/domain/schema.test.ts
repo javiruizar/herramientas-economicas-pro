@@ -37,3 +37,41 @@ describe("mortgage term", () => {
     expect(result.error?.issues[0]?.path).toEqual(["fixedYears"]);
   });
 });
+
+describe("partial prepayments", () => {
+  const prepayment = (month: string, amount: string) => ({ month, amount, mode: "reduceTerm" });
+
+  it("passes them to the domain", () => {
+    const form = mortgageFormSchema.parse({
+      ...raw({}),
+      prepayments: [{ month: "12", amount: "10.000", mode: "reducePayment" }],
+    });
+    expect(toDomainInput(form).prepayments).toEqual([
+      { month: 12, amount: 10_000, mode: "reducePayment" },
+    ]);
+  });
+
+  it("defaults to none", () => {
+    expect(toDomainInput(mortgageFormSchema.parse(raw({}))).prepayments).toEqual([]);
+  });
+
+  it.each([
+    [
+      prepayment("360", "1000"),
+      ["prepayments", 0, "month"],
+      "Debe ser anterior a la última cuota (la 360)",
+    ],
+    [prepayment("0", "1000"), ["prepayments", 0, "month"], "Debe ser al menos 1"],
+    [prepayment("12", "0"), ["prepayments", 0, "amount"], "Debe ser mayor que 0"],
+    [
+      prepayment("12", "300000"),
+      ["prepayments", 0, "amount"],
+      "No puede superar el importe del préstamo",
+    ],
+  ])("rejects %o", (p, path, message) => {
+    const result = mortgageFormSchema.safeParse({ ...raw({}), prepayments: [p] });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(path);
+    expect(result.error?.issues[0]?.message).toBe(message);
+  });
+});

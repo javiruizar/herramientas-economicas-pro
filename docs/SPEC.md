@@ -14,8 +14,8 @@ Web con herramientas financieras: home y tres calculadoras. Interfaz en español
 
 ### Calculadora de hipoteca
 
-- **Entradas**: precio de la vivienda (opcional), importe del préstamo, plazo, tipo fijo / variable (Euríbor + diferencial) / mixto, años a tipo fijo, ingresos netos mensuales (opcional).
-- **Salidas**: cuota mensual (y cuota del tramo variable en mixtas), intereses totales, total pagado, porcentaje financiado, tasa de esfuerzo, gráfico y cuadro de amortización anual.
+- **Entradas**: importe del préstamo, plazo, tipo fijo / variable (Euríbor + diferencial) / mixto, años a tipo fijo, revisión del Euríbor (constante, cada 6 o cada 12 meses, con el Euríbor estimado en cada revisión) y amortizaciones anticipadas parciales (opcional: mes, importe y si reducen plazo o cuota).
+- **Salidas**: cuota mensual (y cuota del tramo variable en mixtas), intereses totales, total pagado, evolución del tipo y la cuota en cada revisión, gráfico y cuadro de amortización anual desplegable por meses; con amortizaciones anticipadas, intereses ahorrados, cuota final y plazo real.
 
 ### Calculadora de sueldo neto (España, territorio común)
 
@@ -35,5 +35,4 @@ Accesible (WCAG 2.2 AA, auditado con axe en E2E), responsive, rápida (páginas 
 
 - País Vasco y Navarra (régimen foral: tablas de retención y tarifa propias).
 - Deducciones autonómicas y tributación conjunta en la estimación de la declaración.
-- Amortizaciones anticipadas en la hipoteca.
 - Despliegue en Vercel con dominio en Cloudflare, protección de rama y Dependabot/Renovate.

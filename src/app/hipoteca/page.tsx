@@ -44,8 +44,9 @@ export default function MortgagePage() {
             </li>
             <li>
               <strong>Variable:</strong> el tipo es Euríbor + diferencial. Como nadie sabe cómo
-              evolucionará el Euríbor, la calculadora supone que se mantiene constante en el valor
-              que indiques.
+              evolucionará el Euríbor, puedes suponer que se mantiene constante o que el banco
+              revisa el tipo cada 6 o 12 meses, e indicar el Euríbor que estimas en cada revisión.
+              En cada una, la cuota se recalcula con el capital pendiente y el plazo que queda.
             </li>
             <li>
               <strong>Mixta:</strong> tipo fijo durante los primeros años y variable después. Al
@@ -53,6 +54,13 @@ export default function MortgagePage() {
               restante.
             </li>
           </ul>
+          <p>
+            <strong>Amortizaciones anticipadas:</strong> puedes añadir pagos extra en los meses que
+            quieras. Se descuentan del capital pendiente después de la cuota de ese mes y, para cada
+            uno, eliges entre <strong>reducir plazo</strong> (sigues pagando la misma cuota y
+            terminas antes; suele ahorrar más intereses) o <strong>reducir cuota</strong> (mantienes
+            el plazo y pagas menos cada mes).
+          </p>
           <p>
             El cálculo usa el TIN y no incluye comisiones, seguros vinculados, impuestos ni gastos
             de compraventa (por ejemplo, ITP o IVA, notaría, registro o tasación), que pueden

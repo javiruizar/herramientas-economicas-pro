@@ -64,9 +64,7 @@ test.describe("mortgage", () => {
   test("computes the monthly payment (also from links using the old `years` parameter)", async ({
     page,
   }) => {
-    await page.goto(
-      "/hipoteca?loanAmount=200000&years=30&rateType=fixed&fixedRatePct=3&homePrice=0&monthlyIncome=0",
-    );
+    await page.goto("/hipoteca?loanAmount=200000&years=30&rateType=fixed&fixedRatePct=3");
     // P·i/(1-(1+i)^-n) with i = 0,25 % and n = 360 -> 843,21 €
     await expect(page.getByText(/843,21\s€/).first()).toBeVisible();
   });
@@ -83,6 +81,62 @@ test.describe("mortgage", () => {
       /term=306&termUnit=months|termUnit=months.*term=306|term=306.*termUnit=months/,
     );
     await expect(page.getByRole("rowheader", { name: "26 (6 meses)" })).toBeVisible();
+  });
+
+  test("adds partial prepayments that reduce the term or the payment", async ({ page }) => {
+    await page.goto(
+      "/hipoteca?loanAmount=200000&term=30&termUnit=years&rateType=fixed&fixedRatePct=3",
+    );
+    await page.getByRole("button", { name: "+ Añadir amortización anticipada" }).click();
+    const item = page.getByRole("group", { name: "Amortización 1" });
+    await item.getByLabel("Mes del préstamo").fill("12");
+    await expect(item.getByText(/Tras la cuota 12: año 1, mes 12/)).toBeVisible();
+    await item.getByLabel("Importe").fill("20000");
+    await expect(page).toHaveURL(/am=12-20000-t/);
+    await expect(page.getByText("Intereses que te ahorras")).toBeVisible();
+    await expect(page.getByText(/antes$/)).toBeVisible();
+    await item.getByText("Reducir cuota", { exact: true }).click();
+    await expect(page).toHaveURL(/am=12-20000-c/);
+    await expect(page.getByText("Mismo plazo: 360 cuotas")).toBeVisible();
+  });
+
+  test("expands a year of the amortization table to show each month", async ({ page }) => {
+    await page.goto(
+      "/hipoteca?loanAmount=200000&term=30&termUnit=years&rateType=fixed&fixedRatePct=3",
+    );
+    const year = page.getByRole("button", { name: "1", exact: true });
+    await expect(year).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByRole("rowheader", { name: "Mes 1", exact: true })).toHaveCount(0);
+    await year.click();
+    await expect(year).toHaveAttribute("aria-expanded", "true");
+    const first = page.getByRole("row", { name: /^Mes 1 / });
+    await expect(first).toContainText("843,21");
+    await expect(page.getByRole("rowheader", { name: "Mes 12", exact: true })).toBeVisible();
+    await year.click();
+    await expect(page.getByRole("rowheader", { name: "Mes 12", exact: true })).toHaveCount(0);
+  });
+
+  test("revises the Euríbor every 12 months with the estimated values", async ({ page }) => {
+    await page.goto(
+      "/hipoteca?loanAmount=200000&term=30&termUnit=years&rateType=variable&euriborPct=2,5&spreadPct=1",
+    );
+    await expect(page.getByText("Euríbor estimado en cada revisión")).toHaveCount(0);
+    await page.getByText("Cada 12 meses", { exact: true }).click();
+    await expect(page.getByLabel("Euríbor inicial")).toHaveValue("2,5");
+    const estimate = page.getByLabel(/Euríbor estimado desde la cuota\s*13 /);
+    await expect(estimate).toHaveAttribute("placeholder", "2,5");
+    await estimate.fill("4");
+    await expect(page).toHaveURL(/euriborReview=12.*eb=13-4/);
+    // The next revision inherits the 4 %.
+    await expect(page.getByLabel(/Euríbor estimado desde la cuota\s*25 /)).toHaveAttribute(
+      "placeholder",
+      "4",
+    );
+    const evolution = page.getByRole("region", { name: "Evolución del tipo y de la cuota" });
+    // 200.000 € at 3,5 % over 30 years.
+    await expect(evolution.getByRole("row", { name: /^1 / })).toContainText("898,09");
+    await expect(evolution.getByRole("row", { name: /^13 / })).toContainText("5,00");
+    await expect(page.getByText("Cuota en las revisiones")).toBeVisible();
   });
 
   test("shows the variable stage for mixed loans", async ({ page }) => {

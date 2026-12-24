@@ -53,7 +53,7 @@ export const COMPOUND_INTEREST_DEFAULTS: CompoundInterestForm = {
   compounding: "annual",
   term: 20,
   termUnit: "years",
-  inflationPct: 2,
+  inflationPct: 0,
   annualFeePct: 0,
 };
 

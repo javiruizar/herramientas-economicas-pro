@@ -5,6 +5,8 @@ const PAGES = [
   "/",
   "/interes-compuesto",
   "/hipoteca",
+  "/hipoteca?am=12-20000-t_60-10000-c",
+  "/hipoteca?rateType=mixed&euriborReview=6&eb=127-3_133-3,5",
   "/sueldo-neto",
   "/sueldo-neto?grossAnnual=59500&payments=12&c=2-n-0-1&reg=1&old=58000&from=3&back=1",
   "/por-que-existe-esta-web",
